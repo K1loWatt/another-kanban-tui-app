@@ -10,7 +10,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
-from ..models import Task
+from ..models import Task, format_date
 from ..widgets.task_card import SERVICE_CLASS_NAME
 from .task_detail_screen import TaskDetailScreen
 
@@ -18,7 +18,7 @@ from .task_detail_screen import TaskDetailScreen
 class WipScreen(ModalScreen[bool]):
     """Todo el trabajo en curso en una sola lista, sin separar por objetivo.
 
-    Ordenada por prioridad del objetivo y luego por prioridad de la tarea.
+    Llega ya ordenada desde la app (ver `KanbanApp._sort_for_panels`).
     `enter` / `d` abre el detalle (con comentarios) de la tarea seleccionada
     y `x` la marca como Hecho. Devuelve True si se añadió algún comentario (para que
     el tablero recargue desde el disco)."""
@@ -36,19 +36,11 @@ class WipScreen(ModalScreen[bool]):
         tasks: list[Task],
         tasks_dir: Path,
         on_done: Callable[[Task], None],
-        objective_priority: dict[str, int] | None = None,
+        objective_meters: dict[str, str] | None = None,
     ) -> None:
         super().__init__()
-        prio = objective_priority or {}
-        self.tasks = sorted(
-            tasks,
-            key=lambda t: (
-                prio.get(t.objective or "", 99),
-                (t.objective or "").lower(),
-                t.priority,
-                t.title.lower(),
-            ),
-        )
+        self.meters = objective_meters or {}
+        self.tasks = list(tasks)
         self.tasks_dir = tasks_dir
         self.on_done = on_done
         self.selected_index = 0
@@ -66,13 +58,14 @@ class WipScreen(ModalScreen[bool]):
     def on_mount(self) -> None:
         self._render_rows()
 
-    @staticmethod
-    def _row(task: Task) -> Horizontal:
+    def _row(self, task: Task) -> Horizontal:
         """Título (y su objetivo) a la izquierda; tipo y etiquetas al final de
         la derecha, en un recuadro aparte."""
         left = (
             f"[bold]{escape(task.title)}[/bold]   "
-            f"[$text-muted]P{task.priority} · {escape(task.objective or '-')}[/]"
+            f"[$text-muted]P{task.priority} · {escape(task.objective or '-')} "
+            f"{self.meters.get(task.objective, '')}"
+            f"{'  ·  vence ' + format_date(task.due_date) if task.due_date else ''}[/]"
         )
         tags = "  ·  ".join([SERVICE_CLASS_NAME[task.service_class], *task.labels])
         return Horizontal(

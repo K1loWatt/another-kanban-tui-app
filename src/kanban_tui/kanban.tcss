@@ -663,3 +663,124 @@ WipScreen {
 #objectives-actions Button, #recurring-actions Button {
     margin-left: 1;
 }
+
+/* ── Menú de arranque ─────────────────────────────────────────────────── */
+
+StartMenuScreen {
+    align: center middle;
+    background: #0b0b0b;
+}
+
+#menu-dialog {
+    width: 48;
+    height: auto;
+    background: #161616;
+    border: round $foreground 40%;
+    padding: 1 2;
+}
+
+#menu-title {
+    width: 100%;
+    content-align: center middle;
+    text-style: bold;
+    padding-bottom: 1;
+}
+
+.menu-option {
+    width: 100%;
+    height: 1;
+    padding: 0 2;
+}
+
+.menu-option.selected {
+    background: white;
+    color: black;
+    text-style: bold;
+}
+
+#menu-hint {
+    width: 100%;
+    content-align: center middle;
+    color: $text-muted;
+    padding-top: 1;
+}
+
+/* ── Refinar ──────────────────────────────────────────────────────────── */
+
+RefineScreen {
+    align: center middle;
+}
+
+#refine-dialog {
+    width: 94%;
+    height: 94%;
+    background: $surface;
+    border: round $primary;
+    padding: 1 2;
+}
+
+#refine-title {
+    text-style: bold;
+    color: $foreground;
+    padding-bottom: 1;
+}
+
+#refine-hint {
+    color: $text-muted;
+    padding-bottom: 1;
+}
+
+#refine-body {
+    height: 1fr;
+}
+
+.refine-row {
+    height: 3;
+    padding: 0 1;
+    border: round $foreground 25%;
+}
+
+.refine-row-title {
+    width: 1fr;
+    height: 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+.refine-row-tags {
+    width: auto;
+    max-width: 50%;
+    height: 1;
+    padding: 0 1;
+    margin-left: 2;
+    text-style: reverse;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
+.refine-row.selected {
+    border: heavy $accent;
+}
+
+.refine-row.selected .refine-row-title {
+    text-style: bold;
+}
+
+/* Marcada con x: toda la línea en blanco con letras negras. */
+.refine-row.planned {
+    background: white;
+}
+
+.refine-row.planned.selected {
+    border: heavy black;
+}
+
+.refine-row.planned .refine-row-title {
+    color: black;
+}
+
+.refine-row.planned .refine-row-tags {
+    color: black;
+    background: white;
+    text-style: reverse;
+}

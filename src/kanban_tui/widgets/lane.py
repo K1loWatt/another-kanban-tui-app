@@ -10,22 +10,10 @@ from textual.widgets import Static
 
 from ..models import Status, Task, oneline
 from ..settings import BoardSettings
-from ..wip_rules import lane_freshness
+from ..wip_rules import objective_rot, rot_meter
 from .column import Column
 
 STATUS_ORDER = [Status.BACKLOG, Status.DOING, Status.DONE]
-
-# Frescura del carril (ver lane_freshness) como medidor de bloques junto al
-# nombre: lleno = recién se terminó algo, vacío = lleva todo su ritmo sin
-# terminar nada. Sin colores, así se lee en blanco y negro.
-METER_WIDTH = 8
-
-
-def freshness_meter(ratio: float) -> str:
-    ratio = max(0.0, min(1.0, ratio))
-    filled = round((1.0 - ratio) * METER_WIDTH)
-    return f"▕{'█' * filled}{'░' * (METER_WIDTH - filled)}▏"
-
 
 class Lane(Vertical):
     """Un carril horizontal del tablero, uno por objetivo.
@@ -59,6 +47,9 @@ class Lane(Vertical):
         self.wip_limit = wip_limit
         self.is_paused = is_paused
         self.created_at = created_at
+        # Última tarea terminada del objetivo (incluidas archivadas); la pone
+        # la app antes de `set_tasks`.
+        self.last_done: date | None = None
         self.active_column_index = 0
         self.tasks: list[Task] = []
         self._columns: list[Column] = []
@@ -101,13 +92,20 @@ class Lane(Vertical):
         if self.is_paused:
             meter = "(apagado)"
         else:
-            meter = freshness_meter(lane_freshness(self.tasks, self.priority or 0, self.created_at))
+            meter = rot_meter(self.rot)
 
         first = (
             f"[bold]{escape(self.title_text)}[/bold]  {meter} {done} completadas  ·  "
             f"P{self.priority}  ·  Pend {backlog}"
         )
         return first, doing_text, f"Hecho {done}"
+
+    @property
+    def rot(self) -> float:
+        """Podredumbre del objetivo (ver `objective_rot`); 0 si está apagado."""
+        if self.is_paused:
+            return 0.0
+        return objective_rot(self.priority or 0, self.last_done, self.created_at)
 
     def _refresh_header(self) -> None:
         if self._cells:

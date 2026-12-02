@@ -17,7 +17,9 @@ from .screens.metrics_screen import MetricsScreen
 from .screens.objective_summary_screen import ObjectiveSummaryScreen
 from .screens.objectives_screen import ObjectivesScreen
 from .screens.recurring_screen import RecurringScreen
+from .screens.refine_screen import RefineScreen
 from .screens.settings_screen import SettingsScreen
+from .screens.start_menu_screen import StartMenuScreen
 from .screens.task_detail_screen import TaskDetailScreen
 from .screens.task_form import TaskFormScreen
 from .screens.wip_screen import WipScreen
@@ -58,6 +60,7 @@ class KanbanApp(App):
         Binding("d", "view_task", "Detalle"),
         Binding("v", "delete_task", "Archivar"),
         Binding("f12", "show_wip", "En curso"),
+        Binding("escape", "show_menu", "Menú"),
         Binding("left,h", "focus_left", "Columna", show=True),
         Binding("right,l", "focus_right", "Columna", show=False),
         Binding("up,k", "focus_up", "Arriba", show=False),
@@ -97,6 +100,9 @@ class KanbanApp(App):
         # esto y solo repintan los carriles afectados, sin releer el disco.
         self._tasks: list[Task] = []
         self._lanes: list[Lane] = []
+        # Tareas archivadas ya hechas: siguen contando para la podredumbre.
+        self._archived_done: list[Task] = []
+        self._last_done: dict[str, date] = {}
         self._settings = load_settings(self.tasks_dir)
         self._health = 1.0
 
@@ -135,6 +141,7 @@ class KanbanApp(App):
         self.reload_tasks()
         self.set_interval(5.0, self._check_external_changes)
         self.call_after_refresh(self._place_separators)
+        self.push_screen(StartMenuScreen())
 
     def _place_separators(self) -> None:
         """Coloca las dos líneas verticales justo sobre el borde izquierdo de
@@ -251,7 +258,9 @@ class KanbanApp(App):
             selected_id = task.id if task else None
 
         settings = self._settings = load_settings(self.tasks_dir)
-        tasks = storage.load_active_tasks(self.tasks_dir)
+        all_tasks = storage.load_all_tasks(self.tasks_dir)
+        tasks = [t for t in all_tasks if not t.archived]
+        self._archived_done = [t for t in all_tasks if t.archived and t.status == Status.DONE]
         storage.escalate_due_dates(
             self.tasks_dir,
             tasks,
@@ -263,6 +272,7 @@ class KanbanApp(App):
         self._tasks = tasks
         self._health = recurring.recurring_health(recurring.load_recurring_tasks(self.tasks_dir))
 
+        self._update_last_done()
         for lane in self.lanes:
             lane.set_tasks(self._lane_tasks(lane.title_text), settings=settings)
 
@@ -272,6 +282,45 @@ class KanbanApp(App):
         self._update_banner()
         self._last_signature = storage.dir_signature(self.tasks_dir)
         self._refresh_active()
+
+    def _update_last_done(self) -> None:
+        self._last_done = wip_rules.last_done_by_objective(self._tasks + self._archived_done)
+        for lane in self.lanes:
+            lane.last_done = self._last_done.get(lane.title_text)
+
+    def _sort_for_panels(self, tasks: list[Task]) -> list[Task]:
+        """Orden de los paneles Refinar / Trabajar:
+
+        1. Primero las que tienen fecha límite, luego el resto.
+        2. Dentro de cada grupo, objetivo más podrido primero y, a igual
+           podredumbre, objetivo más prioritario.
+        3. Luego la fecha límite más cercana y la prioridad de la tarea."""
+        rank = {
+            lane.title_text: (-wip_rules.rot_level(lane.rot), lane.priority or 0)
+            for lane in self.lanes
+        }
+        return sorted(
+            tasks,
+            key=lambda t: (
+                0 if t.due_date else 1,
+                rank.get(t.objective, (0, 99)),
+                t.objective.lower(),
+                t.due_date or date.max,
+                t.priority,
+                t.created_at,
+            ),
+        )
+
+    def _objective_meters(self) -> dict[str, str]:
+        """Medidor + estado de podredumbre de cada objetivo, para las filas."""
+        meters: dict[str, str] = {}
+        for lane in self.lanes:
+            meters[lane.title_text] = (
+                "(apagado)"
+                if lane.is_paused
+                else f"{wip_rules.rot_meter(lane.rot)} {wip_rules.rot_label(lane.rot)}"
+            )
+        return meters
 
     def _lane_tasks(self, objective_name: str) -> list[Task]:
         return [t for t in self._tasks if t.objective == objective_name]
@@ -290,10 +339,17 @@ class KanbanApp(App):
         """Guarda una tarea y actualiza solo lo que cambia: la caché en
         memoria, los carriles de su objetivo (y del anterior, si se movió de
         carril) y el banner. Nada de releer todo el disco."""
+        if task.status != Status.BACKLOG:
+            # «Marcada para trabajar» solo tiene sentido mientras está en backlog.
+            task.planned = False
         storage.save_task(self.tasks_dir, task)
         self._tasks = [t for t in self._tasks if t.id != task.id]
+        self._archived_done = [t for t in self._archived_done if t.id != task.id]
         if not task.archived:
             self._tasks.append(task)
+        elif task.status == Status.DONE:
+            self._archived_done.append(task)
+        self._update_last_done()
         affected = {task.objective, old_objective}
         for lane in self.lanes:
             if lane.title_text in affected:
@@ -476,15 +532,41 @@ class KanbanApp(App):
             if comments_changed:
                 self.reload_tasks(keep_selection=True)
 
-        objective_priority = {lane.title_text: lane.priority or 0 for lane in self.lanes}
         self.push_screen(
             WipScreen(
-                doing,
+                self._sort_for_panels(doing),
                 self.tasks_dir,
                 on_done=self.mark_task_done,
-                objective_priority=objective_priority,
+                objective_meters=self._objective_meters(),
             ),
             handle,
+        )
+
+    def action_show_menu(self) -> None:
+        self.push_screen(StartMenuScreen())
+
+    def action_show_refine(self) -> None:
+        """Backlog listo para trabajar: sin bloquear y de objetivos encendidos."""
+        active_names = {lane.title_text for lane in self.lanes if not lane.is_paused}
+        by_id = {t.id: t for t in self._tasks}
+
+        def is_blocked(task: Task) -> bool:
+            blocker = by_id.get(task.blocked_by) if task.blocked_by else None
+            return blocker is not None and blocker.status != Status.DONE
+
+        ready = [
+            t
+            for t in self._tasks
+            if t.status == Status.BACKLOG
+            and t.objective in active_names
+            and not is_blocked(t)
+        ]
+        self.push_screen(
+            RefineScreen(
+                self._sort_for_panels(ready),
+                objective_meters=self._objective_meters(),
+                on_change=self._commit_task,
+            )
         )
 
     def action_delete_task(self) -> None:

@@ -4,6 +4,31 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.7.0]
+
+### Added
+
+- Start menu over a dark background instead of opening straight on the
+  board: Tablón, Refinar and Trabajar (`1`/`2`/`3` or arrows + `enter`).
+  `escape` on the board brings it back.
+- Refinar panel: backlog tasks that aren't blocked and whose objective
+  isn't paused. `x` marks a task to work on next (whole row white with
+  black text), saved as `planned` in the task file and cleared when the
+  task leaves the backlog.
+- Panel rows show the objective's rot meter with a word (fresco /
+  pasándose / podrido / muy podrido) and `vence dd/mm/aaaa` when the task
+  has a due date.
+
+### Changed
+
+- The lane meter now measures rot: fully rotten after 4 days without
+  finishing anything for P0, 6 for P1 ... 14 for P5, accelerating every
+  day (30% for P0 down to 5% for P5). Archived completed tasks still count
+  as completions.
+- Refinar and Trabajar (F12) order: tasks with a due date first, then the
+  rest; within each group the most rotten objective first, then objective
+  priority, due date and task priority.
+
 ## [1.6.1]
 
 ### Fixed

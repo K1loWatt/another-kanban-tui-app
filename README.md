@@ -122,21 +122,32 @@ Lanes are sorted by **objective priority** (0 = highest, shown first), then
 by creation date. Objective priority is independent from each task's own
 `priority` field.
 
-### Lane freshness meter
+### Lane freshness meter (podredumbre)
 
 Next to each objective's name there's a block meter followed by how many
-tasks the lane has completed, `▕████████▏ 4 completadas`. The meter
-that shows how overdue the lane is for finishing a task, scaled by its own
-priority: higher-priority lanes need a task done more often to stay full.
-Concretely, every priority level doubles the expected cadence versus the
-one above it — P0 needs a task Hecho **daily** to stay full, P1 every 2
-days, P2 every 4, P3 every 8, P4 every 16, P5 every 32 — and the meter
-empties as the days since the lane's last completed task (or, if it has
-none yet, since the objective was created) go from 0 to that cadence: full
-is what used to be green, empty what used to be red. It's plain text, so
-it reads the same in black and white or any theme. This is purely
-visual — it doesn't block or gate anything, unlike the WIP limit. Paused
-lanes show `(apagado)` instead.
+tasks the lane has completed, `▕████████▏ 4 completadas`. The meter shows
+how **rotten** the objective is: it starts full when a task of that
+objective is moved to Hecho and empties as days pass without finishing
+another one (counted from the last completed task, archived ones included,
+or from the objective's creation if it has none yet).
+
+How fast it rots depends on the objective's priority. It is fully rotten
+(empty meter) after:
+
+| P0 | P1 | P2 | P3 | P4 | P5 |
+|---|---|---|---|---|---|
+| 4 days | 6 days | 8 days | 10 days | 12 days | 14 days |
+
+Rot **accelerates**: every day it rots a bit faster than the day before,
+by 30% (P0), 25% (P1), 20% (P2), 15% (P3), 10% (P4) or 5% (P5). It starts
+slowly and, past the deadline, keeps growing — much faster for
+high-priority objectives. That value (unbounded past "fully rotten") is
+what orders the Refinar and Trabajar panels, so neglected objectives,
+whatever their priority, climb to the top. In those panels the meter is
+followed by a word: *fresco*, *pasándose*, *podrido* or *muy podrido*.
+
+It's plain text, so it reads the same in black and white or any theme. It
+doesn't block anything. Paused lanes don't rot and show `(apagado)`.
 
 Each lane has its own `Backlog` → `Doing` → `Done` columns. A task's column
 is just a `status` field inside its markdown frontmatter — the file never
@@ -243,11 +254,52 @@ spot; comments are timestamped and saved straight into the task's own `.md`
 file (under a `## Comentarios` section), so they sync with the rest of the
 task and need no separate storage.
 
+## Start menu
+
+The app opens on a menu over a dark background (the board isn't shown):
+
+| Option | Key | What it does |
+|---|---|---|
+| Tablón | `1` | Shows the board. `escape` on the board brings the menu back |
+| Refinar | `2` | Opens the [Refinar](#refinar) panel |
+| Trabajar | `3` | Opens the [Trabajo en curso](#trabajo-en-curso-f12) panel over the menu |
+
+`↑/↓` + `enter` also work, and `q` quits.
+
+## Panel order (Refinar and Trabajar)
+
+Both panels use the same order, so nothing gets stuck:
+
+1. Tasks **with a due date** first, then the rest.
+2. Within each group, the **most rotten objective** first (see
+   [Lane freshness meter](#lane-freshness-meter-podredumbre)); objectives
+   equally rotten (same meter step) go by objective priority.
+3. Then the closest due date, then the task's own priority.
+
+Rows with a due date show `vence dd/mm/aaaa`.
+
+## Refinar
+
+Lists the backlog (first column) tasks that are **ready to work on**: not
+blocked by an unfinished task and belonging to an objective that isn't
+paused. Each row shows the title, priority, objective with its rot meter,
+and type + labels in a box at the right. The list wraps around (past the
+last task you're back at the first).
+
+| Key | Action |
+|---|---|
+| `↑/k` `↓/j` | Select a task |
+| `x` | Mark / unmark it as next to work on — the whole row turns white with black text |
+| `escape` | Close |
+
+The mark is saved in the task file (`planned: true`) and cleared
+automatically once the task leaves the backlog.
+
 ## Trabajo en curso (`F12`)
 
-`F12` opens a list of **every task In progress**, across all lanes, sorted
-by the objective's priority first and then by the task's own priority. Each
-row shows the title, its priority and objective on the left, and its type
+`F12` opens a list of **every task In progress**, across all lanes, in the
+[panel order](#panel-order-refinar-and-trabajar). Each row shows the title,
+its priority and objective (with its rot meter) on the left, and its type
 and labels in a box at the right end. Inside it:
 
 | Key | Action |
@@ -348,6 +400,7 @@ due_date: 2026-10-10        # optional; required only for fixed_date tasks
 started_at:                 # set automatically the first time it enters Doing
 completed_at:
 blocked_by: ""              # id of another task in the same objective, or empty
+planned: false               # marked with `x` in Refinar; cleared when it leaves the backlog
 archived: false              # true once archived with `v` — the file is never deleted
 created_at: 2026-10-08 09:15:00
 updated_at: 2026-10-09 08:00:00
@@ -498,6 +551,7 @@ KANBAN_TUI_TASKS_DIR=./tasks poetry run kanban-tui
 | `d` | View the selected task's full detail + comments (read-only) and add a comment |
 | `f` | Mark the selected task Hecho and immediately open the popup to create the next backlog task in the same lane |
 | `F12` | Open the Trabajo en curso panel (every In-progress task, all lanes) — see [Trabajo en curso](#trabajo-en-curso-f12) |
+| `escape` | Back to the [start menu](#start-menu) |
 | `v` | Archive selected task (asks to confirm) — see [Archiving tasks](#archiving-tasks-v) |
 | `,` | Move task back one column: Hecho → En progreso → Pendientes |
 | `.` | Move task forward one column: Pendientes → En progreso → Hecho (checks WIP/bloqueo) |
