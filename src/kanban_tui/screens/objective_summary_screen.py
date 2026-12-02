@@ -12,11 +12,12 @@ from ..widgets.task_card import SERVICE_CLASS_NAME
 
 STATUS_LABELS = {
     Status.BACKLOG: "Pendiente",
+    Status.REFINED: "Refinada",
     Status.DOING: "En progreso",
     Status.DONE: "Hecho",
 }
 
-_STATUS_ORDER = {Status.DOING: 0, Status.BACKLOG: 1, Status.DONE: 2}
+_STATUS_ORDER = {Status.DOING: 0, Status.REFINED: 1, Status.BACKLOG: 2, Status.DONE: 3}
 
 
 class ObjectiveSummaryScreen(ModalScreen[None]):
@@ -47,10 +48,11 @@ class ObjectiveSummaryScreen(ModalScreen[None]):
 
     def _stats_line(self) -> str:
         backlog = sum(1 for t in self.tasks if t.status == Status.BACKLOG)
+        refined = sum(1 for t in self.tasks if t.status == Status.REFINED)
         doing = sum(1 for t in self.tasks if t.status == Status.DOING)
         done = sum(1 for t in self.tasks if t.status == Status.DONE)
         doing_text = f"{doing}/{self.wip_limit}" if self.wip_limit is not None else str(doing)
-        return f"Pendientes {backlog}  ·  En progreso {doing_text}  ·  Hecho {done}  ·  Total {len(self.tasks)}"
+        return f"Pendientes {backlog}  ·  Refinadas {refined}  ·  En progreso {doing_text}  ·  Hecho {done}  ·  Total {len(self.tasks)}"
 
     def on_mount(self) -> None:
         body = self.query_one("#summary-body", VerticalScroll)

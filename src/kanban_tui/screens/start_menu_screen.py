@@ -10,14 +10,16 @@ from textual.widgets import Static
 MENU_OPTIONS: list[tuple[str, str]] = [
     ("board", "Tablón"),
     ("refine", "Refinar"),
+    ("batch", "Próximo bache por hacer"),
     ("work", "Trabajar"),
+    ("recurring", "Tareas repetitivas"),
 ]
 
 
 class StartMenuScreen(Screen[None]):
     """Menú de arranque sobre fondo oscuro (tapa el tablero por completo).
 
-    No se cierra solo: «Tablón» lo quita de la pila y los otros dos abren su
+    No se cierra solo: «Tablón» lo quita de la pila y los demás abren su
     panel encima, de modo que al cerrarlo se vuelve aquí."""
 
     BINDINGS = [
@@ -27,6 +29,8 @@ class StartMenuScreen(Screen[None]):
         Binding("1", "pick(0)", show=False),
         Binding("2", "pick(1)", show=False),
         Binding("3", "pick(2)", show=False),
+        Binding("4", "pick(3)", show=False),
+        Binding("5", "pick(4)", show=False),
     ]
 
     def __init__(self) -> None:
@@ -62,5 +66,9 @@ class StartMenuScreen(Screen[None]):
             self.app.pop_screen()
         elif key == "refine":
             self.app.action_show_refine()
+        elif key == "batch":
+            self.app.action_show_batch()
         elif key == "work":
             self.app.action_show_wip()
+        elif key == "recurring":
+            self.app.action_show_recurring()

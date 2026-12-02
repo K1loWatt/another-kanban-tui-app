@@ -14,6 +14,7 @@ from ..wip_rules import global_doing_count
 
 STATUS_LABELS = {
     Status.BACKLOG: "Pendiente",
+    Status.REFINED: "Refinada",
     Status.DOING: "En progreso",
     Status.DONE: "Hecho",
 }

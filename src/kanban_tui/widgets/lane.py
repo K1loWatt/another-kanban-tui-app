@@ -13,7 +13,7 @@ from ..settings import BoardSettings
 from ..wip_rules import objective_rot, rot_meter
 from .column import Column
 
-STATUS_ORDER = [Status.BACKLOG, Status.DOING, Status.DONE]
+STATUS_ORDER = [Status.BACKLOG, Status.REFINED, Status.DOING, Status.DONE]
 
 class Lane(Vertical):
     """Un carril horizontal del tablero, uno por objetivo.
@@ -68,8 +68,7 @@ class Lane(Vertical):
         description = oneline(self.description) if self.description else "(sin descripción)"
         yield Horizontal(
             Static(escape(description), classes="lane-cell lane-description cell-backlog"),
-            Static("", classes="lane-cell cell-doing"),
-            Static("", classes="lane-cell cell-done"),
+            *(Static("", classes=f"lane-cell cell-{s.value}") for s in STATUS_ORDER[1:]),
             classes="lane-row",
         )
         self._columns = [Column(status, lane_key=self.lane_key) for status in STATUS_ORDER]
@@ -77,8 +76,9 @@ class Lane(Vertical):
         self._body.display = False
         yield self._body
 
-    def _header_cells(self) -> tuple[str, str, str]:
+    def _header_cells(self) -> tuple[str, str, str, str]:
         backlog = sum(1 for t in self.tasks if t.status == Status.BACKLOG)
+        refined = sum(1 for t in self.tasks if t.status == Status.REFINED)
         doing = sum(1 for t in self.tasks if t.status == Status.DOING)
         done = sum(1 for t in self.tasks if t.status == Status.DONE)
 
@@ -98,7 +98,7 @@ class Lane(Vertical):
             f"[bold]{escape(self.title_text)}[/bold]  {meter} {done} completadas  ·  "
             f"P{self.priority}  ·  Pend {backlog}"
         )
-        return first, doing_text, f"Hecho {done}"
+        return first, f"Refinadas {refined}", doing_text, f"Hecho {done}"
 
     @property
     def rot(self) -> float:

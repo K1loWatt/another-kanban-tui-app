@@ -52,9 +52,9 @@ The app's title bar shows the installed version (`Tablero Kanban v1.6.0`),
 so you can always tell which build you're on at a glance. See
 [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
-Column titles (`PENDIENTES` / `EN PROGRESO` / `HECHO`) are printed once, in a
+Column titles (`PENDIENTES` / `REFINADAS` / `EN PROGRESO` / `HECHO`) are printed once, in a
 pinned header row at the top of the dashboard — they aren't repeated per
-lane. Two **continuous vertical lines** split the three columns from the
+lane. Three **continuous vertical lines** split the four columns from the
 header row to the bottom of the board, crossing every lane, so the
 separation never breaks between objectives. A horizontal rule separates
 one lane from the next (the same for every lane; the active one is
@@ -142,14 +142,26 @@ Rot **accelerates**: every day it rots a bit faster than the day before,
 by 30% (P0), 25% (P1), 20% (P2), 15% (P3), 10% (P4) or 5% (P5). It starts
 slowly and, past the deadline, keeps growing — much faster for
 high-priority objectives. That value (unbounded past "fully rotten") is
-what orders the Refinar and Trabajar panels, so neglected objectives,
-whatever their priority, climb to the top. In those panels the meter is
-followed by a word: *fresco*, *pasándose*, *podrido* or *muy podrido*.
+what orders the Refinar, Próximo bache and Trabajar panels, so neglected objectives,
+whatever their priority, climb to the top.
+
+The meter has two phases, so *podrido* and *muy podrido* look different:
+
+| Meter | State |
+|---|---|
+| `▕████████▏` → `▕████░░░░▏` | *fresco* / *pasándose*: full blocks empty out until the deadline |
+| `▕╳░░░░░░░▏` → `▕╳╳╳╳╳╳╳░▏` | *podrido*: past the deadline, `╳` fill the gaps |
+| `▕╳╳╳╳╳╳╳╳▏` | *muy podrido*: twice the deadline's rot or more |
+
+In those panels the meter is followed by that word.
 
 It's plain text, so it reads the same in black and white or any theme. It
 doesn't block anything. Paused lanes don't rot and show `(apagado)`.
 
-Each lane has its own `Backlog` → `Doing` → `Done` columns. A task's column
+Each lane has its own `Pendientes` → `Refinadas` → `En progreso` → `Hecho`
+columns. **Refinadas** holds tasks already refined (edited, clear and ready)
+that are candidates for the next batch; see [Refinar](#refinar) and
+[Próximo bache por hacer](#próximo-bache-por-hacer). A task's column
 is just a `status` field inside its markdown frontmatter — the file never
 moves or gets renamed when you change columns, which keeps sync tools happy
 (no move/rename conflicts).
@@ -261,14 +273,17 @@ The app opens on a menu over a dark background (the board isn't shown):
 | Option | Key | What it does |
 |---|---|---|
 | Tablón | `1` | Shows the board. `escape` on the board brings the menu back |
-| Refinar | `2` | Opens the [Refinar](#refinar) panel |
-| Trabajar | `3` | Opens the [Trabajo en curso](#trabajo-en-curso-f12) panel over the menu |
+| Refinar | `2` | Opens the [Refinar](#refinar) panel (Pendientes → Refinadas) |
+| Próximo bache por hacer | `3` | Opens the [Próximo bache](#próximo-bache-por-hacer) panel (Refinadas → En progreso) |
+| Trabajar | `4` | Opens the [Trabajo en curso](#trabajo-en-curso-f12) panel over the menu |
+| Tareas repetitivas | `5` | Opens [Recarga](#recarga-shiftr), the recurring-tasks panel, over the menu |
 
 `↑/↓` + `enter` also work, and `q` quits.
 
-## Panel order (Refinar and Trabajar)
+## Panel order
 
-Both panels use the same order, so nothing gets stuck:
+Refinar, Próximo bache and Trabajar all use the same order, so nothing gets
+stuck:
 
 1. Tasks **with a due date** first, then the rest.
 2. Within each group, the **most rotten objective** first (see
@@ -278,29 +293,44 @@ Both panels use the same order, so nothing gets stuck:
 
 Rows with a due date show `vence dd/mm/aaaa`.
 
-## Refinar
+## Refinar and Próximo bache panels
 
-Lists the backlog (first column) tasks that are **ready to work on**: not
-blocked by an unfinished task and belonging to an objective that isn't
-paused. Each row shows the title, priority, objective with its rot meter,
-and type + labels in a box at the right. The list wraps around (past the
-last task you're back at the first).
+Both panels list tasks of one column that are **ready**: not blocked by an
+unfinished task and belonging to an objective that isn't paused. Each row
+shows the title and priority on the left and, on the right, the objective
+with its rot meter and a box with type + labels. The list wraps around
+(past the last task you're back at the first).
 
 | Key | Action |
 |---|---|
 | `↑/k` `↓/j` | Select a task |
-| `x` | Mark / unmark it as next to work on — the whole row turns white with black text |
+| `enter` / `e` | Edit the task (same form as on the board); the list refreshes after saving |
+| `x` | Mark / unmark it — the whole row turns white with black text |
+| `t` / button at the bottom | Move the marked tasks to the next column |
 | `escape` | Close |
 
 The mark is saved in the task file (`planned: true`) and cleared
-automatically once the task leaves the backlog.
+automatically whenever the task changes column. The button shows how many
+tasks are marked.
+
+### Refinar
+
+Lists **Pendientes**. Edit what needs refining and mark the tasks that are
+ready; **Pasar a refinadas** moves them to the Refinadas column.
+
+### Próximo bache por hacer
+
+Lists **Refinadas**. Mark what goes in the next batch; **Pasar a todo**
+moves the marked tasks to En progreso in the panel order, with the same
+checks as `.` on the board: it stops when the WIP limit is reached. Tasks
+that don't fit stay marked in Refinadas and a notice tells you why.
 
 ## Trabajo en curso (`F12`)
 
 `F12` opens a list of **every task In progress**, across all lanes, in the
-[panel order](#panel-order-refinar-and-trabajar). Each row shows the title,
-its priority and objective (with its rot meter) on the left, and its type
-and labels in a box at the right end. Inside it:
+[panel order](#panel-order). Each row shows the title
+and priority on the left and, on the right, the objective (with its rot
+meter) and a box with its type and labels. Inside it:
 
 | Key | Action |
 |---|---|
@@ -389,7 +419,7 @@ Each task is one `.md` file with YAML frontmatter:
 ---
 id: a1b2c3d4
 title: Fix production outage on payments API
-status: doing             # backlog | doing | done
+status: doing             # backlog | refined | doing | done
 service_class: expedite   # standard | fixed_date | expedite | intangible
 objective: "General"       # name of the objective/lane every task belongs to
 priority: 0                # 0 (highest) .. 5 (lowest)
@@ -400,7 +430,7 @@ due_date: 2026-10-10        # optional; required only for fixed_date tasks
 started_at:                 # set automatically the first time it enters Doing
 completed_at:
 blocked_by: ""              # id of another task in the same objective, or empty
-planned: false               # marked with `x` in Refinar; cleared when it leaves the backlog
+planned: false               # marked with `x` in a panel; cleared when it changes column
 archived: false              # true once archived with `v` — the file is never deleted
 created_at: 2026-10-08 09:15:00
 updated_at: 2026-10-09 08:00:00
@@ -553,8 +583,8 @@ KANBAN_TUI_TASKS_DIR=./tasks poetry run kanban-tui
 | `F12` | Open the Trabajo en curso panel (every In-progress task, all lanes) — see [Trabajo en curso](#trabajo-en-curso-f12) |
 | `escape` | Back to the [start menu](#start-menu) |
 | `v` | Archive selected task (asks to confirm) — see [Archiving tasks](#archiving-tasks-v) |
-| `,` | Move task back one column: Hecho → En progreso → Pendientes |
-| `.` | Move task forward one column: Pendientes → En progreso → Hecho (checks WIP/bloqueo) |
+| `,` | Move task back one column: Hecho → En progreso → Refinadas → Pendientes |
+| `.` | Move task forward one column: Pendientes → Refinadas → En progreso → Hecho (checks WIP/bloqueo) |
 | `c` | Close the active lane — always asks to confirm |
 | `p` | Pause/unpause the active lane's objective |
 | `s` | Show the active lane's full summary (every task's Resumen + Criterio de aceptación) |

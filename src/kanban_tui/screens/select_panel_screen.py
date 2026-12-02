@@ -1,0 +1,185 @@
+from __future__ import annotations
+
+from typing import Callable
+
+from rich.markup import escape
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.screen import ModalScreen
+from textual.widgets import Button, Static
+
+from ..models import Task, format_date
+from ..widgets.task_card import SERVICE_CLASS_NAME
+
+
+class SelectPanelScreen(ModalScreen[None]):
+    """Lista de tareas en la que se marcan con `x` (toda la fila en blanco con
+    letras negras; se guarda en el archivo como `planned`) y se mandan las
+    marcadas a la siguiente columna con el botón de abajo (o `t`).
+
+    Lo usan dos paneles (ver `KanbanApp.action_show_refine` y
+    `action_show_batch`):
+
+    - «Refinar»: Pendientes → Refinadas. Con `enter` / `e` se edita la tarea.
+    - «Próximo bache por hacer»: Refinadas → En progreso, respetando el WIP.
+
+    La lista la da `load_tasks` (ya filtrada y ordenada) y se vuelve a pedir
+    tras editar o mover, así siempre refleja el tablero. Es circular: al
+    pasar del final se vuelve al principio."""
+
+    BINDINGS = [
+        Binding("up,k", "move(-1)", "Arriba", show=False),
+        Binding("down,j", "move(1)", "Abajo", show=False),
+        Binding("x,X", "toggle_planned", "Marcar"),
+        Binding("t", "advance", "Pasar"),
+        Binding("enter,e", "edit", "Editar", key_display="enter"),
+        Binding("escape", "close", "Cerrar"),
+    ]
+
+    def __init__(
+        self,
+        *,
+        title: str,
+        button_label: str,
+        empty_text: str,
+        load_tasks: Callable[[], list[Task]],
+        objective_meters: Callable[[], dict[str, str]],
+        on_change: Callable[[Task], None],
+        on_advance: Callable[[list[Task]], list[Task]],
+        on_edit: Callable[[Task, Callable[[], None]], None] | None = None,
+    ) -> None:
+        super().__init__()
+        self.title_text = title
+        self.button_label = button_label
+        self.empty_text = empty_text
+        self.load_tasks = load_tasks
+        self.objective_meters = objective_meters
+        self.on_change = on_change
+        # Recibe las marcadas (en el orden del panel) y devuelve las que
+        # realmente pasaron de columna.
+        self.on_advance = on_advance
+        # Abre el formulario de edición y llama al callback al guardar.
+        self.on_edit = on_edit
+        self.tasks: list[Task] = []
+        self.meters: dict[str, str] = {}
+        self.selected_index = 0
+
+    def compose(self) -> ComposeResult:
+        hint = "↑/↓ seleccionar  ·  x marcar / desmarcar  ·  "
+        if self.on_edit is not None:
+            hint += "enter / e editar  ·  "
+        hint += f"t {self.button_label.lower()}  ·  esc cerrar"
+        with Vertical(classes="panel-dialog"):
+            yield Static("", classes="panel-title")
+            yield Static(hint, classes="panel-hint")
+            yield VerticalScroll(classes="panel-body")
+            with Horizontal(classes="panel-actions"):
+                # Sin foco: así ↑/↓/enter siguen siendo de la lista.
+                button = Button(self.button_label, classes="panel-advance", variant="primary")
+                button.can_focus = False
+                yield button
+
+    def on_mount(self) -> None:
+        self.reload()
+
+    def reload(self) -> None:
+        """Vuelve a pedir la lista a la app, manteniendo la tarea seleccionada
+        si sigue en ella."""
+        current = self._selected()
+        self.tasks = self.load_tasks()
+        self.meters = self.objective_meters()
+        if current is not None:
+            for i, task in enumerate(self.tasks):
+                if task.id == current.id:
+                    self.selected_index = i
+                    break
+        self._render_rows()
+
+    def _render_rows(self) -> None:
+        body = self.query_one(".panel-body", VerticalScroll)
+        body.remove_children()
+        if not self.tasks:
+            body.mount(Static(self.empty_text, classes="empty-hint"))
+        else:
+            self.selected_index = max(0, min(self.selected_index, len(self.tasks) - 1))
+            body.mount_all(self._row(t) for t in self.tasks)
+        self._update_title()
+        self.call_after_refresh(self._refresh_selection)
+
+    def _row(self, task: Task) -> Horizontal:
+        """Título, prioridad y fecha a la izquierda; a la derecha el objetivo
+        (con su podredumbre) y el recuadro con tipo y etiquetas."""
+        left = (
+            f"[bold]{escape(task.title)}[/bold]   "
+            f"P{task.priority}"
+            f"{'  ·  vence ' + format_date(task.due_date) if task.due_date else ''}"
+        )
+        objective = f"{escape(task.objective or '-')} {self.meters.get(task.objective, '')}"
+        tags = "  ·  ".join([SERVICE_CLASS_NAME[task.service_class], *task.labels])
+        return Horizontal(
+            Static(left, classes="panel-row-title"),
+            Static(objective, classes="panel-row-objective"),
+            Static(escape(tags), classes="panel-row-tags"),
+            classes="panel-row planned" if task.planned else "panel-row",
+        )
+
+    def _update_title(self) -> None:
+        planned = sum(1 for t in self.tasks if t.planned)
+        self.query_one(".panel-title", Static).update(
+            f"{self.title_text}  ·  {len(self.tasks)} tarea(s)  ·  {planned} marcada(s)"
+        )
+        button = self.query_one(".panel-advance", Button)
+        button.label = f"{self.button_label} ({planned})" if planned else self.button_label
+        button.disabled = planned == 0
+
+    def _rows(self) -> list:
+        return list(self.query(".panel-row"))
+
+    def _refresh_selection(self) -> None:
+        rows = self._rows()
+        for i, row in enumerate(rows):
+            row.set_class(i == self.selected_index, "selected")
+        if rows:
+            rows[self.selected_index].scroll_visible(animate=False)
+
+    def _selected(self) -> Task | None:
+        if self.tasks and 0 <= self.selected_index < len(self.tasks):
+            return self.tasks[self.selected_index]
+        return None
+
+    def action_move(self, delta: int) -> None:
+        if not self.tasks:
+            return
+        self.selected_index = (self.selected_index + delta) % len(self.tasks)
+        self._refresh_selection()
+
+    def action_toggle_planned(self) -> None:
+        task = self._selected()
+        if task is None:
+            return
+        task.planned = not task.planned
+        self.on_change(task)
+        self._rows()[self.selected_index].set_class(task.planned, "planned")
+        self._update_title()
+
+    def action_edit(self) -> None:
+        task = self._selected()
+        if task is None or self.on_edit is None:
+            return
+        self.on_edit(task, self.reload)
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.has_class("panel-advance"):
+            self.action_advance()
+
+    def action_advance(self) -> None:
+        planned = [t for t in self.tasks if t.planned]
+        if not planned:
+            self.notify("Marca primero con x las tareas.")
+            return
+        if self.on_advance(planned):
+            self.reload()
+
+    def action_close(self) -> None:
+        self.dismiss(None)

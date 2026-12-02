@@ -111,11 +111,26 @@ def rot_level(rot: float) -> int:
     return int(rot * ROT_STEPS)
 
 
+# A partir de aquí la podredumbre se considera "muy podrido".
+ROT_VERY_ROTTEN = 2.0
+
+
 def rot_meter(rot: float) -> str:
-    """Medidor de bloques: lleno = fresco, vacío = podrido. Sin colores, así
-    se lee en blanco y negro."""
-    filled = ROT_STEPS - min(ROT_STEPS, rot_level(rot))
-    return f"▕{'█' * filled}{'░' * (ROT_STEPS - filled)}▏"
+    """Medidor sin colores (se lee en blanco y negro), en dos fases:
+
+    - 0 → 1 (fresco → podrido): los bloques llenos `█` se van vaciando `░`.
+    - 1 → 2 (podrido → muy podrido): los huecos se van llenando de `╳`;
+      a partir de 2 la barra entera es `╳`."""
+    level = rot_level(rot)
+    if level < ROT_STEPS:
+        filled = ROT_STEPS - level
+        return f"▕{'█' * filled}{'░' * (ROT_STEPS - filled)}▏"
+    if rot >= ROT_VERY_ROTTEN:
+        crossed = ROT_STEPS
+    else:
+        # Entre 1 y 2: de 1 a ROT_STEPS-1 cruces, nunca la barra entera.
+        crossed = 1 + (level - ROT_STEPS) * (ROT_STEPS - 1) // ROT_STEPS
+    return f"▕{'╳' * crossed}{'░' * (ROT_STEPS - crossed)}▏"
 
 
 def rot_label(rot: float) -> str:
@@ -123,6 +138,6 @@ def rot_label(rot: float) -> str:
         return "fresco"
     if rot < 1.0:
         return "pasándose"
-    if rot < 2.0:
+    if rot < ROT_VERY_ROTTEN:
         return "podrido"
     return "muy podrido"

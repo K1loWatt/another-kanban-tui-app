@@ -59,17 +59,18 @@ class WipScreen(ModalScreen[bool]):
         self._render_rows()
 
     def _row(self, task: Task) -> Horizontal:
-        """Título (y su objetivo) a la izquierda; tipo y etiquetas al final de
-        la derecha, en un recuadro aparte."""
+        """Título, prioridad y fecha a la izquierda; a la derecha el objetivo
+        (con su podredumbre) y el recuadro con tipo y etiquetas."""
         left = (
             f"[bold]{escape(task.title)}[/bold]   "
-            f"[$text-muted]P{task.priority} · {escape(task.objective or '-')} "
-            f"{self.meters.get(task.objective, '')}"
+            f"[$text-muted]P{task.priority}"
             f"{'  ·  vence ' + format_date(task.due_date) if task.due_date else ''}[/]"
         )
+        objective = f"{escape(task.objective or '-')} {self.meters.get(task.objective, '')}"
         tags = "  ·  ".join([SERVICE_CLASS_NAME[task.service_class], *task.labels])
         return Horizontal(
             Static(left, classes="wip-row-title"),
+            Static(objective, classes="wip-row-objective"),
             Static(escape(tags), classes="wip-row-tags"),
             classes="wip-row",
         )

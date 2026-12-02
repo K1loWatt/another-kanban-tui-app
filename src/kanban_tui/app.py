@@ -17,7 +17,7 @@ from .screens.metrics_screen import MetricsScreen
 from .screens.objective_summary_screen import ObjectiveSummaryScreen
 from .screens.objectives_screen import ObjectivesScreen
 from .screens.recurring_screen import RecurringScreen
-from .screens.refine_screen import RefineScreen
+from .screens.select_panel_screen import SelectPanelScreen
 from .screens.settings_screen import SettingsScreen
 from .screens.start_menu_screen import StartMenuScreen
 from .screens.task_detail_screen import TaskDetailScreen
@@ -103,6 +103,10 @@ class KanbanApp(App):
         # Tareas archivadas ya hechas: siguen contando para la podredumbre.
         self._archived_done: list[Task] = []
         self._last_done: dict[str, date] = {}
+        # Última columna conocida de cada tarea: al cambiar de columna se le
+        # quita la marca `planned` (las tareas se editan en sitio, así que no
+        # se puede comparar con la copia en memoria).
+        self._status_seen: dict[str, Status] = {}
         self._settings = load_settings(self.tasks_dir)
         self._health = 1.0
 
@@ -270,6 +274,7 @@ class KanbanApp(App):
             due_urgent_cap=settings.due_urgent_priority_cap,
         )
         self._tasks = tasks
+        self._status_seen = {t.id: t.status for t in tasks}
         self._health = recurring.recurring_health(recurring.load_recurring_tasks(self.tasks_dir))
 
         self._update_last_done()
@@ -339,9 +344,13 @@ class KanbanApp(App):
         """Guarda una tarea y actualiza solo lo que cambia: la caché en
         memoria, los carriles de su objetivo (y del anterior, si se movió de
         carril) y el banner. Nada de releer todo el disco."""
-        if task.status != Status.BACKLOG:
-            # «Marcada para trabajar» solo tiene sentido mientras está en backlog.
+        previous_status = self._status_seen.get(task.id)
+        if task.status in (Status.DOING, Status.DONE) or (
+            previous_status is not None and previous_status != task.status
+        ):
+            # La marca de los paneles es para la columna en la que se puso.
             task.planned = False
+        self._status_seen[task.id] = task.status
         storage.save_task(self.tasks_dir, task)
         self._tasks = [t for t in self._tasks if t.id != task.id]
         self._archived_done = [t for t in self._archived_done if t.id != task.id]
@@ -453,7 +462,7 @@ class KanbanApp(App):
         if task is not None:
             self.edit_task(task)
 
-    def edit_task(self, task: Task) -> None:
+    def edit_task(self, task: Task, on_saved=None) -> None:
         objective_names = [o.name for o in self._visible_objectives()]
         other_tasks = [t for t in self._tasks if t.id != task.id]
         settings = self._settings
@@ -464,6 +473,8 @@ class KanbanApp(App):
                 return
             self._commit_task(updated, old_objective=old_objective)
             self.select_task_by_id(updated.id)
+            if on_saved is not None:
+                on_saved()
 
         self.push_screen(
             TaskFormScreen(
@@ -545,8 +556,9 @@ class KanbanApp(App):
     def action_show_menu(self) -> None:
         self.push_screen(StartMenuScreen())
 
-    def action_show_refine(self) -> None:
-        """Backlog listo para trabajar: sin bloquear y de objetivos encendidos."""
+    def _panel_tasks(self, status: Status) -> list[Task]:
+        """Tareas de una columna listas para los paneles: sin bloquear, de
+        objetivos encendidos y en el orden de `_sort_for_panels`."""
         active_names = {lane.title_text for lane in self.lanes if not lane.is_paused}
         by_id = {t.id: t for t in self._tasks}
 
@@ -554,18 +566,41 @@ class KanbanApp(App):
             blocker = by_id.get(task.blocked_by) if task.blocked_by else None
             return blocker is not None and blocker.status != Status.DONE
 
-        ready = [
-            t
-            for t in self._tasks
-            if t.status == Status.BACKLOG
-            and t.objective in active_names
-            and not is_blocked(t)
-        ]
+        return self._sort_for_panels(
+            [
+                t
+                for t in self._tasks
+                if t.status == status and t.objective in active_names and not is_blocked(t)
+            ]
+        )
+
+    def action_show_refine(self) -> None:
+        """Refinar: Pendientes → Refinadas, editando lo que haga falta."""
         self.push_screen(
-            RefineScreen(
-                self._sort_for_panels(ready),
-                objective_meters=self._objective_meters(),
+            SelectPanelScreen(
+                title="Refinar",
+                button_label="Pasar a refinadas",
+                empty_text="No hay tareas pendientes listas para refinar.",
+                load_tasks=lambda: self._panel_tasks(Status.BACKLOG),
+                objective_meters=self._objective_meters,
                 on_change=self._commit_task,
+                on_advance=self.refine_planned_tasks,
+                on_edit=self.edit_task,
+            )
+        )
+
+    def action_show_batch(self) -> None:
+        """Próximo bache por hacer: Refinadas → En progreso, respetando WIP."""
+        self.push_screen(
+            SelectPanelScreen(
+                title="Próximo bache por hacer",
+                button_label="Pasar a todo",
+                empty_text="No hay tareas refinadas. Refínalas primero en «Refinar».",
+                load_tasks=lambda: self._panel_tasks(Status.REFINED),
+                objective_meters=self._objective_meters,
+                on_change=self._commit_task,
+                on_advance=self.start_planned_tasks,
+                on_edit=self.edit_task,
             )
         )
 
@@ -600,44 +635,10 @@ class KanbanApp(App):
         new_status = STATUS_ORDER[new_idx]
 
         if new_status == Status.DOING:
-            all_tasks = self._tasks
-            settings = self._settings
-
-            if task.blocked_by:
-                blocker = next((t for t in all_tasks if t.id == task.blocked_by), None)
-                if blocker is not None and blocker.status != Status.DONE:
-                    self.notify(
-                        f"Bloqueada por «{blocker.title}». Termina esa tarea primero.",
-                        severity="error",
-                    )
-                    return
-
-            if task.service_class == ServiceClass.EXPEDITE:
-                doing_count = sum(
-                    1
-                    for t in all_tasks
-                    if t.service_class == ServiceClass.EXPEDITE
-                    and t.status == Status.DOING
-                    and t.id != task.id
-                )
-                if doing_count >= settings.expedite_doing_limit:
-                    self.notify(
-                        f"Límite de WIP ({settings.expedite_doing_limit}) alcanzado para tareas Expedito.",
-                        severity="error",
-                    )
-                    return
-            else:
-                visible_names = [o.name for o in self._visible_objectives()]
-                doing_count = wip_rules.global_doing_count(
-                    all_tasks, excluding_id=task.id, visible_names=visible_names
-                )
-                if doing_count >= settings.global_wip_limit:
-                    self.notify(
-                        f"Límite global de WIP ({settings.global_wip_limit}) alcanzado. "
-                        "Termina la tarea en curso antes de empezar otra.",
-                        severity="error",
-                    )
-                    return
+            reason = self._cannot_start_reason(task)
+            if reason:
+                self.notify(reason, severity="error")
+                return
 
         task.status = new_status
         if task.status == Status.DOING and task.started_at is None:
@@ -652,6 +653,76 @@ class KanbanApp(App):
 
         self._commit_task(task)
         self.select_task_by_id(task.id)
+
+    def _cannot_start_reason(self, task: Task) -> str | None:
+        """Por qué `task` no puede pasar a En progreso ahora mismo (bloqueo o
+        límite de WIP), o None si puede."""
+        all_tasks = self._tasks
+        settings = self._settings
+
+        if task.blocked_by:
+            blocker = next((t for t in all_tasks if t.id == task.blocked_by), None)
+            if blocker is not None and blocker.status != Status.DONE:
+                return f"Bloqueada por «{blocker.title}». Termina esa tarea primero."
+
+        if task.service_class == ServiceClass.EXPEDITE:
+            doing_count = sum(
+                1
+                for t in all_tasks
+                if t.service_class == ServiceClass.EXPEDITE
+                and t.status == Status.DOING
+                and t.id != task.id
+            )
+            if doing_count >= settings.expedite_doing_limit:
+                return (
+                    f"Límite de WIP ({settings.expedite_doing_limit}) alcanzado "
+                    "para tareas Expedito."
+                )
+        else:
+            visible_names = [o.name for o in self._visible_objectives()]
+            doing_count = wip_rules.global_doing_count(
+                all_tasks, excluding_id=task.id, visible_names=visible_names
+            )
+            if doing_count >= settings.global_wip_limit:
+                return (
+                    f"Límite global de WIP ({settings.global_wip_limit}) alcanzado. "
+                    "Termina la tarea en curso antes de empezar otra."
+                )
+        return None
+
+    def refine_planned_tasks(self, tasks: list[Task]) -> list[Task]:
+        """«Pasar a refinadas» del panel Refinar: Pendientes → Refinadas."""
+        for task in tasks:
+            task.status = Status.REFINED
+            self._commit_task(task)  # al cambiar de columna se desmarca sola
+        self.notify(f"{len(tasks)} tarea(s) pasadas a Refinadas")
+        return tasks
+
+    def start_planned_tasks(self, tasks: list[Task]) -> list[Task]:
+        """«Pasar a todo» del Próximo bache: manda a En progreso las tareas
+        dadas, en ese orden, mientras el WIP lo permita. Devuelve las que
+        pasaron; las demás se quedan en Refinadas (y marcadas)."""
+        started: list[Task] = []
+        skipped: list[tuple[Task, str]] = []
+        for task in tasks:
+            reason = self._cannot_start_reason(task)
+            if reason:
+                skipped.append((task, reason))
+                continue
+            task.status = Status.DOING
+            if task.started_at is None:
+                task.started_at = date.today()
+            self._commit_task(task)  # al cambiar de columna se desmarca sola
+            started.append(task)
+
+        if started:
+            self.notify(f"{len(started)} tarea(s) pasadas a En progreso")
+        if skipped:
+            self.notify(
+                f"{len(skipped)} tarea(s) se quedan marcadas en Refinadas: {skipped[0][1]}",
+                severity="warning",
+            )
+        return started
 
     def action_move_left(self) -> None:
         self._move_active_task(-1)

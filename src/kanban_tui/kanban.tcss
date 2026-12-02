@@ -16,7 +16,7 @@ Screen {
     padding: 0 1;
 }
 
-.board-col-header.header-doing, .board-col-header.header-done {
+.board-col-header.header-refined, .board-col-header.header-doing, .board-col-header.header-done {
     border-left: solid $foreground 40%;
 }
 
@@ -89,7 +89,7 @@ Lane.paused-lane TaskCard.selected {
     text-overflow: ellipsis;
 }
 
-.lane-cell.cell-doing, .lane-cell.cell-done {
+.lane-cell.cell-refined, .lane-cell.cell-doing, .lane-cell.cell-done {
     border-left: solid $foreground 40%;
 }
 
@@ -110,7 +110,7 @@ Column {
 }
 
 /* Separador vertical bien visible entre columnas. */
-Column.column-doing, Column.column-done {
+Column.column-refined, Column.column-doing, Column.column-done {
     border-left: solid $foreground 40%;
 }
 
@@ -638,6 +638,16 @@ WipScreen {
     text-overflow: ellipsis;
 }
 
+/* Objetivo (con su podredumbre) a la derecha, antes del recuadro de tipo. */
+.wip-row-objective, .panel-row-objective {
+    width: auto;
+    max-width: 40%;
+    height: 1;
+    margin-left: 2;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
 /* Tipo + etiquetas en un recuadro al final de la derecha (vídeo inverso:
    en el tema blanco y negro, letras negras sobre blanco). */
 .wip-row-tags {
@@ -705,13 +715,13 @@ StartMenuScreen {
     padding-top: 1;
 }
 
-/* ── Refinar ──────────────────────────────────────────────────────────── */
+/* ── Paneles Refinar / Próximo bache ──────────────────────────────────────────────────────────── */
 
-RefineScreen {
+SelectPanelScreen {
     align: center middle;
 }
 
-#refine-dialog {
+.panel-dialog {
     width: 94%;
     height: 94%;
     background: $surface;
@@ -719,35 +729,35 @@ RefineScreen {
     padding: 1 2;
 }
 
-#refine-title {
+.panel-title {
     text-style: bold;
     color: $foreground;
     padding-bottom: 1;
 }
 
-#refine-hint {
+.panel-hint {
     color: $text-muted;
     padding-bottom: 1;
 }
 
-#refine-body {
+.panel-body {
     height: 1fr;
 }
 
-.refine-row {
+.panel-row {
     height: 3;
     padding: 0 1;
     border: round $foreground 25%;
 }
 
-.refine-row-title {
+.panel-row-title {
     width: 1fr;
     height: 1;
     text-wrap: nowrap;
     text-overflow: ellipsis;
 }
 
-.refine-row-tags {
+.panel-row-tags {
     width: auto;
     max-width: 50%;
     height: 1;
@@ -758,28 +768,40 @@ RefineScreen {
     text-overflow: ellipsis;
 }
 
-.refine-row.selected {
+.panel-actions {
+    height: auto;
+    align: right middle;
+    padding-top: 1;
+}
+
+/* Ancho fijo: con `auto` no se recalcula al cambiar el contador. */
+.panel-advance {
+    width: 24;
+}
+
+.panel-row.selected {
     border: heavy $accent;
 }
 
-.refine-row.selected .refine-row-title {
+.panel-row.selected .panel-row-title {
     text-style: bold;
 }
 
 /* Marcada con x: toda la línea en blanco con letras negras. */
-.refine-row.planned {
+.panel-row.planned {
     background: white;
 }
 
-.refine-row.planned.selected {
+.panel-row.planned.selected {
     border: heavy black;
 }
 
-.refine-row.planned .refine-row-title {
+.panel-row.planned .panel-row-title,
+.panel-row.planned .panel-row-objective {
     color: black;
 }
 
-.refine-row.planned .refine-row-tags {
+.panel-row.planned .panel-row-tags {
     color: black;
     background: white;
     text-style: reverse;

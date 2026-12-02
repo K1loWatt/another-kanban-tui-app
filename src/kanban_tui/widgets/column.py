@@ -12,6 +12,7 @@ from .task_card import TaskCard, compute_alert
 
 STATUS_TITLES = {
     Status.BACKLOG: "PENDIENTES",
+    Status.REFINED: "REFINADAS",
     Status.DOING: "EN PROGRESO",
     Status.DONE: "HECHO",
 }

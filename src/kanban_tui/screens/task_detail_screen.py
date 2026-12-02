@@ -16,6 +16,7 @@ from ..widgets.task_card import SERVICE_CLASS_NAME
 
 STATUS_LABELS = {
     Status.BACKLOG: "Pendiente",
+    Status.REFINED: "Refinada",
     Status.DOING: "En progreso",
     Status.DONE: "Hecho",
 }

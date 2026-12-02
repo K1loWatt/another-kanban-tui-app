@@ -13,6 +13,7 @@ import yaml
 
 class Status(str, Enum):
     BACKLOG = "backlog"
+    REFINED = "refined"
     DOING = "doing"
     DONE = "done"
 

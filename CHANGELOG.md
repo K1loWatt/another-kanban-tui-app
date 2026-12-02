@@ -4,6 +4,36 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.8.0]
+
+### Added
+
+- New **Refinadas** column between Pendientes and En progreso
+  (`status: refined`). `.` / `,` move through the four columns.
+- New **Refinar** panel: lists Pendientes; `enter` / `e` edits a task, `x`
+  marks it and **Pasar a refinadas** (`t`) moves the marked ones to
+  Refinadas.
+- **Próximo bache por hacer** (the previous Refinar panel) now lists
+  Refinadas; `x` marks, `enter` / `e` edits, and **Pasar a todo** (`t`)
+  moves the marked tasks to En progreso in panel order, respecting the WIP
+  limit (the ones that don't fit stay marked, with a notice).
+- **Tareas repetitivas** (Recarga) in the start menu. Menu is now Tablón,
+  Refinar, Próximo bache por hacer, Trabajar, Tareas repetitivas (`1`–`5`).
+
+### Changed
+
+- Rot meter has two phases so *podrido* and *muy podrido* look different:
+  full blocks empty out until the deadline, then `╳` fill the gaps, and a
+  bar full of `╳` means *muy podrido* (twice the deadline's rot or more).
+- Panel rows show the objective (with its rot meter) on the right, before
+  the type/labels box.
+- The `planned` mark is cleared whenever a task changes column.
+
+### Note
+
+- Task files in the Refinadas column use `status: refined`, which older
+  versions can't read: update every machine that syncs the tasks folder.
+
 ## [1.7.0]
 
 ### Added
