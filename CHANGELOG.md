@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.9.1]
+
+### Changed
+
+- Cumulative Flow Diagram uses four clearly different textures: `█` Hecho
+  (solid), `▚` En progreso (checkered), `╱` Refinadas (hatched), `·`
+  Pendientes (dotted).
+- Refinar, Próximo bache por hacer and Trabajar show on the right of each
+  row, lined up in columns, what decides their order: due date (or `sin
+  fecha`), objective rot, objective and its priority, and the task's
+  priority. The order rule is printed at the top of each panel. The
+  type/labels box has a fixed width so the columns align.
+
 ## [1.9.0]
 
 ### Added

@@ -474,6 +474,12 @@ ObjectivesScreen, MetricsScreen, ObjectiveSummaryScreen, RecurringScreen {
     align: right middle;
 }
 
+.panel-order {
+    color: $text-muted;
+    text-style: italic;
+    padding-bottom: 1;
+}
+
 #metrics-hint {
     color: $text-muted;
     padding-bottom: 1;
@@ -640,10 +646,12 @@ WipScreen {
     text-overflow: ellipsis;
 }
 
-/* Objetivo (con su podredumbre) a la derecha, antes del recuadro de tipo. */
+/* Lo que decide el orden (fecha, podredumbre, objetivo + prioridad,
+   prioridad de la tarea) a la derecha, antes del recuadro de tipo. Anchos
+   fijos en el texto, así queda en columnas. */
 .wip-row-objective, .panel-row-objective {
     width: auto;
-    max-width: 40%;
+    max-width: 75%;
     height: 1;
     margin-left: 2;
     text-wrap: nowrap;
@@ -653,8 +661,9 @@ WipScreen {
 /* Tipo + etiquetas en un recuadro al final de la derecha (vídeo inverso:
    en el tema blanco y negro, letras negras sobre blanco). */
 .wip-row-tags {
-    width: auto;
-    max-width: 50%;
+    /* Ancho fijo: así las columnas de prioridad quedan alineadas entre filas
+       (las etiquetas largas se recortan con …). */
+    width: 28;
     height: 1;
     padding: 0 1;
     margin-left: 2;
@@ -760,8 +769,9 @@ SelectPanelScreen {
 }
 
 .panel-row-tags {
-    width: auto;
-    max-width: 50%;
+    /* Ancho fijo: así las columnas de prioridad quedan alineadas entre filas
+       (las etiquetas largas se recortan con …). */
+    width: 28;
     height: 1;
     padding: 0 1;
     margin-left: 2;

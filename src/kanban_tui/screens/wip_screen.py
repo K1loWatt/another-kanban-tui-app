@@ -10,7 +10,8 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
-from ..models import Task, format_date
+from ..models import Task
+from .select_panel_screen import PANEL_ORDER_HINT
 from ..widgets.task_card import SERVICE_CLASS_NAME
 from .task_detail_screen import TaskDetailScreen
 
@@ -36,10 +37,11 @@ class WipScreen(ModalScreen[bool]):
         tasks: list[Task],
         tasks_dir: Path,
         on_done: Callable[[Task], None],
-        objective_meters: dict[str, str] | None = None,
+        priority_text: Callable[[Task], str] | None = None,
     ) -> None:
         super().__init__()
-        self.meters = objective_meters or {}
+        # Lado derecho de cada fila: lo que decide el orden (lo da la app).
+        self.priority_text = priority_text or (lambda task: "")
         self.tasks = list(tasks)
         self.tasks_dir = tasks_dir
         self.on_done = on_done
@@ -53,20 +55,18 @@ class WipScreen(ModalScreen[bool]):
                 "↑/↓ seleccionar  ·  enter / d ver y comentar  ·  x marcar como hecha  ·  esc / F12 cerrar",
                 id="wip-hint",
             )
+            yield Static(PANEL_ORDER_HINT, classes="panel-order")
             yield VerticalScroll(id="wip-body")
 
     def on_mount(self) -> None:
         self._render_rows()
 
     def _row(self, task: Task) -> Horizontal:
-        """Título, prioridad y fecha a la izquierda; a la derecha el objetivo
-        (con su podredumbre) y el recuadro con tipo y etiquetas."""
-        left = (
-            f"[bold]{escape(task.title)}[/bold]   "
-            f"[$text-muted]P{task.priority}"
-            f"{'  ·  vence ' + format_date(task.due_date) if task.due_date else ''}[/]"
-        )
-        objective = f"{escape(task.objective or '-')} {self.meters.get(task.objective, '')}"
+        """Título a la izquierda; a la derecha lo que decide el orden (fecha,
+        podredumbre, objetivo y su prioridad, prioridad de la tarea) y el
+        recuadro con tipo y etiquetas."""
+        left = f"[bold]{escape(task.title)}[/bold]"
+        objective = self.priority_text(task)
         tags = "  ·  ".join([SERVICE_CLASS_NAME[task.service_class], *task.labels])
         return Horizontal(
             Static(left, classes="wip-row-title"),

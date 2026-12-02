@@ -9,8 +9,14 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Static
 
-from ..models import Task, format_date
+from ..models import Task
 from ..widgets.task_card import SERVICE_CLASS_NAME
+
+# Cómo se ordenan Refinar, Próximo bache y Trabajar (KanbanApp._sort_for_panels).
+PANEL_ORDER_HINT = (
+    "Orden: 1) con fecha límite primero  2) objetivo más podrido  "
+    "3) objetivo más prioritario  4) fecha más cercana  5) tarea más prioritaria"
+)
 
 
 class SelectPanelScreen(ModalScreen[None]):
@@ -44,7 +50,7 @@ class SelectPanelScreen(ModalScreen[None]):
         button_label: str,
         empty_text: str,
         load_tasks: Callable[[], list[Task]],
-        objective_meters: Callable[[], dict[str, str]],
+        priority_text: Callable[[Task], str],
         on_change: Callable[[Task], None],
         on_advance: Callable[[list[Task]], list[Task]],
         on_edit: Callable[[Task, Callable[[], None]], None] | None = None,
@@ -54,7 +60,8 @@ class SelectPanelScreen(ModalScreen[None]):
         self.button_label = button_label
         self.empty_text = empty_text
         self.load_tasks = load_tasks
-        self.objective_meters = objective_meters
+        # Lado derecho de cada fila: lo que decide el orden (lo da la app).
+        self.priority_text = priority_text
         self.on_change = on_change
         # Recibe las marcadas (en el orden del panel) y devuelve las que
         # realmente pasaron de columna.
@@ -62,7 +69,6 @@ class SelectPanelScreen(ModalScreen[None]):
         # Abre el formulario de edición y llama al callback al guardar.
         self.on_edit = on_edit
         self.tasks: list[Task] = []
-        self.meters: dict[str, str] = {}
         self.selected_index = 0
 
     def compose(self) -> ComposeResult:
@@ -73,6 +79,7 @@ class SelectPanelScreen(ModalScreen[None]):
         with Vertical(classes="panel-dialog"):
             yield Static("", classes="panel-title")
             yield Static(hint, classes="panel-hint")
+            yield Static(PANEL_ORDER_HINT, classes="panel-order")
             yield VerticalScroll(classes="panel-body")
             with Horizontal(classes="panel-actions"):
                 # Sin foco: así ↑/↓/enter siguen siendo de la lista.
@@ -88,7 +95,6 @@ class SelectPanelScreen(ModalScreen[None]):
         si sigue en ella."""
         current = self._selected()
         self.tasks = self.load_tasks()
-        self.meters = self.objective_meters()
         if current is not None:
             for i, task in enumerate(self.tasks):
                 if task.id == current.id:
@@ -108,14 +114,11 @@ class SelectPanelScreen(ModalScreen[None]):
         self.call_after_refresh(self._refresh_selection)
 
     def _row(self, task: Task) -> Horizontal:
-        """Título, prioridad y fecha a la izquierda; a la derecha el objetivo
-        (con su podredumbre) y el recuadro con tipo y etiquetas."""
-        left = (
-            f"[bold]{escape(task.title)}[/bold]   "
-            f"P{task.priority}"
-            f"{'  ·  vence ' + format_date(task.due_date) if task.due_date else ''}"
-        )
-        objective = f"{escape(task.objective or '-')} {self.meters.get(task.objective, '')}"
+        """Título a la izquierda; a la derecha lo que decide el orden (fecha,
+        podredumbre, objetivo y su prioridad, prioridad de la tarea) y el
+        recuadro con tipo y etiquetas."""
+        left = f"[bold]{escape(task.title)}[/bold]"
+        objective = self.priority_text(task)
         tags = "  ·  ".join([SERVICE_CLASS_NAME[task.service_class], *task.labels])
         return Horizontal(
             Static(left, classes="panel-row-title"),

@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+from rich.markup import escape
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
@@ -11,7 +12,7 @@ from textual.widgets import Footer, Header, Static
 
 from . import __version__, objectives, recurring, storage, wip_rules
 from .config import DEFAULT_THEME, get_tasks_dir, get_theme, save_theme
-from .models import ServiceClass, Status, Task
+from .models import ServiceClass, Status, Task, format_date
 from .screens.confirm import ConfirmScreen
 from .screens.metrics_screen import MetricsScreen
 from .screens.objective_summary_screen import ObjectiveSummaryScreen
@@ -294,11 +295,11 @@ class KanbanApp(App):
             lane.last_done = self._last_done.get(lane.title_text)
 
     def _sort_for_panels(self, tasks: list[Task]) -> list[Task]:
-        """Orden de los paneles Refinar / Trabajar:
+        """Orden común de Refinar, Próximo bache y Trabajar (ver PANEL_ORDER_HINT):
 
         1. Primero las que tienen fecha límite, luego el resto.
-        2. Dentro de cada grupo, objetivo más podrido primero y, a igual
-           podredumbre, objetivo más prioritario.
+        2. Dentro de cada grupo, objetivo más podrido primero (por tramos del
+           medidor) y, a igual podredumbre, objetivo más prioritario.
         3. Luego la fecha límite más cercana y la prioridad de la tarea."""
         rank = {
             lane.title_text: (-wip_rules.rot_level(lane.rot), lane.priority or 0)
@@ -316,16 +317,25 @@ class KanbanApp(App):
             ),
         )
 
-    def _objective_meters(self) -> dict[str, str]:
-        """Medidor + estado de podredumbre de cada objetivo, para las filas."""
-        meters: dict[str, str] = {}
-        for lane in self.lanes:
-            meters[lane.title_text] = (
-                "(apagado)"
-                if lane.is_paused
-                else f"{wip_rules.rot_meter(lane.rot)} {wip_rules.rot_label(lane.rot)}"
-            )
-        return meters
+    def _priority_text(self, task: Task) -> str:
+        """Lado derecho de las filas de los paneles: los datos que deciden el
+        orden, en el mismo orden que `_sort_for_panels` y con anchos fijos
+        para que queden en columnas: fecha · podredumbre · objetivo y su
+        prioridad · prioridad de la tarea."""
+        lane = next((l for l in self.lanes if l.title_text == task.objective), None)
+        due = f"vence {format_date(task.due_date)}" if task.due_date else "sin fecha"
+        if lane is None:
+            rot, objective_priority = "", "P?"
+        elif lane.is_paused:
+            rot, objective_priority = "(apagado)", f"P{lane.priority}"
+        else:
+            rot = f"{wip_rules.rot_meter(lane.rot)} {wip_rules.rot_label(lane.rot)}"
+            objective_priority = f"P{lane.priority}"
+        objective = (task.objective or "-")[:16]
+        return escape(
+            f"{due:<16}  {rot:<22}  obj {objective:<16} {objective_priority}  ·  "
+            f"tarea P{task.priority}"
+        )
 
     def _lane_tasks(self, objective_name: str) -> list[Task]:
         return [t for t in self._tasks if t.objective == objective_name]
@@ -552,7 +562,7 @@ class KanbanApp(App):
                 self._sort_for_panels(doing),
                 self.tasks_dir,
                 on_done=self.mark_task_done,
-                objective_meters=self._objective_meters(),
+                priority_text=self._priority_text,
             ),
             handle,
         )
@@ -586,7 +596,7 @@ class KanbanApp(App):
                 button_label="Pasar a refinadas",
                 empty_text="No hay tareas pendientes listas para refinar.",
                 load_tasks=lambda: self._panel_tasks(Status.BACKLOG),
-                objective_meters=self._objective_meters,
+                priority_text=self._priority_text,
                 on_change=self._commit_task,
                 on_advance=self.refine_planned_tasks,
                 on_edit=self.edit_task,
@@ -601,7 +611,7 @@ class KanbanApp(App):
                 button_label="Pasar a todo",
                 empty_text="No hay tareas refinadas. Refínalas primero en «Refinar».",
                 load_tasks=lambda: self._panel_tasks(Status.REFINED),
-                objective_meters=self._objective_meters,
+                priority_text=self._priority_text,
                 on_change=self._commit_task,
                 on_advance=self.start_planned_tasks,
                 on_edit=self.edit_task,

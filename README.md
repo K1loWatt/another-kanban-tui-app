@@ -249,18 +249,20 @@ chart: the **Cumulative Flow Diagram** (Diagrama de Flujo Acumulado) of the
 whole board — every objective that isn't paused.
 
 ```
-  40 ┤                                   ░░
-     │                             ░░▒▒▒▒▓▓
-  20 ┤                  ░░░▒▒▒▓▓▓▓███████
-     │        ░░▒▒▓▓▓█████████████████████
-   0 ┤░▒▓█████████████████████████████████
+  40 ┤                                   ··
+     │                             ··╱╱╱╱▚▚
+  20 ┤                  ···╱╱╱▚▚▚▚███████
+     │        ··╱╱▚▚▚█████████████████████
+   0 ┤·╱▚█████████████████████████████████
      └───────────────────────────────────
       04/11     12/11     20/11      01/12
-░ Pendientes 4    ▒ Refinadas 3    ▓ En progreso 6    █ Hecho 27
+· Pendientes 4    ╱ Refinadas 3    ▚ En progreso 6    █ Hecho 27
 ```
 
 Each day stacks how many tasks had reached each column: Hecho at the
-bottom, then En progreso, Refinadas and Pendientes. The thickness of a band
+bottom (`█` solid), then En progreso (`▚` checkered), Refinadas (`╱`
+hatched) and Pendientes (`·` dotted) — four different textures so the
+bands stand apart in black and white. The thickness of a band
 is the work sitting in that column that day — a band that keeps getting
 thicker is where work piles up. The legend shows what's in each column
 now. It shows at least the last 14 days and as many as fit (one day per
@@ -313,7 +315,17 @@ stuck:
    equally rotten (same meter step) go by objective priority.
 3. Then the closest due date, then the task's own priority.
 
-Rows with a due date show `vence dd/mm/aaaa`.
+Every row shows, on the right and in that same order, what decided its
+place, lined up in columns:
+
+```
+vence 04/12/2026  ▕████████▏ fresco     obj Web        P0  ·  tarea P2
+sin fecha         ▕╳╳╳░░░░░▏ podrido    obj Infra      P5  ·  tarea P3
+```
+
+due date (or `sin fecha`) · objective rot · objective and its priority ·
+the task's own priority. The order rule is also printed at the top of
+each panel.
 
 ## Refinar and Próximo bache panels
 

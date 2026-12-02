@@ -19,12 +19,14 @@ from datetime import date, datetime, timedelta
 
 from .models import Task
 
-# Etapas de abajo arriba en el gráfico (orden inverso al del flujo).
+# Etapas de abajo arriba en el gráfico (orden inverso al del flujo). Cuatro
+# texturas bien distintas (macizo, damero, rayado, punteado) en vez de
+# sombreados del mismo tipo, para que se distingan en blanco y negro.
 BANDS = [
     ("Hecho", "█"),
-    ("En progreso", "▓"),
-    ("Refinadas", "▒"),
-    ("Pendientes", "░"),
+    ("En progreso", "▚"),
+    ("Refinadas", "╱"),
+    ("Pendientes", "·"),
 ]
 
 Y_AXIS_WIDTH = 6  # "  12 ┤"
