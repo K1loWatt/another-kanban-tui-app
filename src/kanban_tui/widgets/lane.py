@@ -10,7 +10,7 @@ from textual.widgets import Static
 
 from ..models import Status, Task, oneline
 from ..settings import BoardSettings
-from ..wip_rules import objective_rot, rot_meter
+from ..wip_rules import objective_rot, rot_label, rot_meter
 from .column import Column
 
 STATUS_ORDER = [Status.BACKLOG, Status.REFINED, Status.DOING, Status.DONE]
@@ -92,11 +92,12 @@ class Lane(Vertical):
         if self.is_paused:
             meter = "(apagado)"
         else:
-            meter = rot_meter(self.rot)
+            meter = f"{rot_meter(self.rot)} {rot_label(self.rot)}"
 
+        # Lo importante primero: si la columna recorta, que se pierda el final.
         first = (
-            f"[bold]{escape(self.title_text)}[/bold]  {meter} {done} completadas  ·  "
-            f"P{self.priority}  ·  Pend {backlog}"
+            f"[bold]{escape(self.title_text)}[/bold]  {meter}  ·  P{self.priority}  ·  "
+            f"{done} completadas  ·  Pend {backlog}"
         )
         return first, f"Refinadas {refined}", doing_text, f"Hecho {done}"
 

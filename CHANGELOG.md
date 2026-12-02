@@ -4,6 +4,28 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.9.0]
+
+### Added
+
+- **Métricas** in the start menu (`6`, or `m` on the board): a single
+  ANSI **Cumulative Flow Diagram** of the whole board (every objective that
+  isn't paused), with stacked bands for Hecho / En progreso / Refinadas /
+  Pendientes, axes, dates and a legend with current counts. Shows at least
+  the last 14 days and redraws on resize.
+- `refined_at` in task files: set when a task enters Refinadas, cleared if
+  it goes back to Pendientes. Older tasks count as refined when started.
+
+### Changed
+
+- The board shows the rot word (fresco / pasándose / podrido / muy
+  podrido) next to each objective's meter, right after its name.
+
+### Removed
+
+- The previous metrics (throughput, lead/cycle time, WIP counts, blocked,
+  stuck, service-class distribution).
+
 ## [1.8.0]
 
 ### Added

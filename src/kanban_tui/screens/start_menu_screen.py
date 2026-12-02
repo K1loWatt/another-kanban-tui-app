@@ -13,6 +13,7 @@ MENU_OPTIONS: list[tuple[str, str]] = [
     ("batch", "Próximo bache por hacer"),
     ("work", "Trabajar"),
     ("recurring", "Tareas repetitivas"),
+    ("metrics", "Métricas"),
 ]
 
 
@@ -31,6 +32,7 @@ class StartMenuScreen(Screen[None]):
         Binding("3", "pick(2)", show=False),
         Binding("4", "pick(3)", show=False),
         Binding("5", "pick(4)", show=False),
+        Binding("6", "pick(5)", show=False),
     ]
 
     def __init__(self) -> None:
@@ -72,3 +74,5 @@ class StartMenuScreen(Screen[None]):
             self.app.action_show_wip()
         elif key == "recurring":
             self.app.action_show_recurring()
+        elif key == "metrics":
+            self.app.action_show_metrics()

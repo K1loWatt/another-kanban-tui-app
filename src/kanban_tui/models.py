@@ -173,6 +173,8 @@ class Task:
     priority: int = PRIORITY_DEFAULT
     labels: list[str] = field(default_factory=list)
     due_date: date | None = None
+    # Cuándo entró en Refinadas (para el diagrama de flujo acumulado).
+    refined_at: date | None = None
     started_at: date | None = None
     completed_at: date | None = None
     description: str = ""
@@ -199,6 +201,7 @@ class Task:
             priority=_parse_priority(meta.get("priority")),
             labels=list(meta.get("labels") or []),
             due_date=_parse_date(meta.get("due_date")),
+            refined_at=_parse_date(meta.get("refined_at")),
             started_at=_parse_date(meta.get("started_at")),
             completed_at=_parse_date(meta.get("completed_at")),
             description=description,
@@ -261,6 +264,7 @@ class Task:
             "priority": self.priority,
             "labels": self.labels,
             "due_date": self.due_date,
+            "refined_at": self.refined_at,
             "started_at": self.started_at,
             "completed_at": self.completed_at,
             "blocked_by": self.blocked_by,

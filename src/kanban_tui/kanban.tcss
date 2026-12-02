@@ -324,7 +324,7 @@ ObjectivesScreen, MetricsScreen, ObjectiveSummaryScreen, RecurringScreen {
     padding-bottom: 1;
 }
 
-#objectives-body, #metrics-body, #recurring-body {
+#objectives-body, #recurring-body {
     height: 1fr;
 }
 
@@ -474,19 +474,21 @@ ObjectivesScreen, MetricsScreen, ObjectiveSummaryScreen, RecurringScreen {
     align: right middle;
 }
 
-.metrics-section {
-    text-style: bold;
+#metrics-hint {
     color: $text-muted;
-    padding-top: 1;
+    padding-bottom: 1;
 }
 
-.metrics-row {
-    color: $foreground;
-    height: 1;
+/* El CFD ocupa todo el alto libre; se redibuja con su tamaño real. */
+#cfd-chart {
+    height: 1fr;
+    text-wrap: nowrap;
 }
 
-.metrics-spacer {
+#cfd-legend {
     height: 1;
+    padding-top: 0;
+    text-style: bold;
 }
 
 SettingsScreen {

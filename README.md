@@ -153,7 +153,8 @@ The meter has two phases, so *podrido* and *muy podrido* look different:
 | `▕╳░░░░░░░▏` → `▕╳╳╳╳╳╳╳░▏` | *podrido*: past the deadline, `╳` fill the gaps |
 | `▕╳╳╳╳╳╳╳╳▏` | *muy podrido*: twice the deadline's rot or more |
 
-In those panels the meter is followed by that word.
+The word is shown next to the meter both on the board (next to the
+objective's name) and in those panels.
 
 It's plain text, so it reads the same in black and white or any theme. It
 doesn't block anything. Paused lanes don't rot and show `(apagado)`.
@@ -243,12 +244,32 @@ task's `.md` file, so the escalation is visible even outside the TUI.
 
 ## Metrics
 
-Press `m` to open a read-only metrics screen: daily throughput (last 14
-days — no weekly/sprint bucketing, this is a pull-based board), average lead
-time and cycle time, the current global/Expedito WIP, the board-wide
-Intangibles-pendientes debt, counts of currently blocked and
-stuck-in-progress tasks, and the distribution of active tasks by service
-class.
+**Métricas** (`6` in the start menu, or `m` on the board) shows a single
+chart: the **Cumulative Flow Diagram** (Diagrama de Flujo Acumulado) of the
+whole board — every objective that isn't paused.
+
+```
+  40 ┤                                   ░░
+     │                             ░░▒▒▒▒▓▓
+  20 ┤                  ░░░▒▒▒▓▓▓▓███████
+     │        ░░▒▒▓▓▓█████████████████████
+   0 ┤░▒▓█████████████████████████████████
+     └───────────────────────────────────
+      04/11     12/11     20/11      01/12
+░ Pendientes 4    ▒ Refinadas 3    ▓ En progreso 6    █ Hecho 27
+```
+
+Each day stacks how many tasks had reached each column: Hecho at the
+bottom, then En progreso, Refinadas and Pendientes. The thickness of a band
+is the work sitting in that column that day — a band that keeps getting
+thicker is where work piles up. The legend shows what's in each column
+now. It shows at least the last 14 days and as many as fit (one day per
+character column), and redraws when the terminal is resized.
+
+Dates used: `created_at`, `refined_at`, `started_at`, `completed_at`. Tasks
+from before `refined_at` existed count as refined when they started.
+Archived tasks count only if they were done (delivered work); archived
+unfinished tasks were discarded and don't.
 
 ## Objective summary (`s`)
 
@@ -277,6 +298,7 @@ The app opens on a menu over a dark background (the board isn't shown):
 | Próximo bache por hacer | `3` | Opens the [Próximo bache](#próximo-bache-por-hacer) panel (Refinadas → En progreso) |
 | Trabajar | `4` | Opens the [Trabajo en curso](#trabajo-en-curso-f12) panel over the menu |
 | Tareas repetitivas | `5` | Opens [Recarga](#recarga-shiftr), the recurring-tasks panel, over the menu |
+| Métricas | `6` | Opens [Métricas](#metrics), the cumulative flow diagram |
 
 `↑/↓` + `enter` also work, and `q` quits.
 
@@ -427,6 +449,7 @@ labels:
 - bug
 - backend
 due_date: 2026-10-10        # optional; required only for fixed_date tasks
+refined_at:                 # set automatically when it enters Refinadas (cleared if it goes back to Pendientes)
 started_at:                 # set automatically the first time it enters Doing
 completed_at:
 blocked_by: ""              # id of another task in the same objective, or empty
@@ -591,7 +614,7 @@ KANBAN_TUI_TASKS_DIR=./tasks poetry run kanban-tui
 | `o` | Open the objectives screen (create / pause / unpause / close / reopen / reprioritize lanes) |
 | `R` (shift+r) | Open Recarga, the recurring-tasks panel — see [Recarga](#recarga-shiftr) |
 | `a` | Open the settings panel (tasks folder path + rule parameters) |
-| `m` | Show kanban metrics |
+| `m` | Show [Métricas](#metrics) (cumulative flow diagram) |
 | `r` | Reload from disk |
 | `q` | Quit |
 

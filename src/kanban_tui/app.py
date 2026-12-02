@@ -351,6 +351,10 @@ class KanbanApp(App):
             # La marca de los paneles es para la columna en la que se puso.
             task.planned = False
         self._status_seen[task.id] = task.status
+        if task.status == Status.BACKLOG:
+            task.refined_at = None
+        elif task.status == Status.REFINED and task.refined_at is None:
+            task.refined_at = date.today()
         storage.save_task(self.tasks_dir, task)
         self._tasks = [t for t in self._tasks if t.id != task.id]
         self._archived_done = [t for t in self._archived_done if t.id != task.id]
@@ -773,7 +777,12 @@ class KanbanApp(App):
             self.notify("Ajustes guardados")
 
     def action_show_metrics(self) -> None:
-        self.push_screen(MetricsScreen(self.tasks_dir))
+        """CFD global de los objetivos encendidos. Cuentan también las
+        tareas hechas y archivadas (son trabajo entregado); las archivadas
+        sin terminar no (se descartaron)."""
+        active_names = {lane.title_text for lane in self.lanes if not lane.is_paused}
+        tasks = [t for t in self._tasks + self._archived_done if t.objective in active_names]
+        self.push_screen(MetricsScreen(tasks))
 
     def action_show_objective_summary(self) -> None:
         lane = self.active_lane
