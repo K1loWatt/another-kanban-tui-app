@@ -333,6 +333,9 @@ class ObjectivesScreen(ModalScreen[bool]):
     async def on_key(self, event) -> None:
         key = event.key
         if key == "escape":
+            # Que el escape no llegue a la app (abriría el menú).
+            event.stop()
+            event.prevent_default()
             self.dismiss(self.changed)
             return
 

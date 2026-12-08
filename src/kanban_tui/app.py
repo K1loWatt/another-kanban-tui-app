@@ -389,12 +389,24 @@ class KanbanApp(App):
         self.active_lane.move_selection(1)
 
     def action_jump_up(self) -> None:
+        # Los paneles con selección (Refinar, Próximo bache, Trabajar) mueven
+        # la selección en vez de solo desplazar la vista.
+        page = getattr(self.screen, "action_page", None)
+        if page is not None:
+            page(-1)
+            return
         if self._modal_active:
             self._scroll_modal_body(-1)
             return
         self.active_lane.change_page(-1)
 
     def action_jump_down(self) -> None:
+        # Los paneles con selección (Refinar, Próximo bache, Trabajar) mueven
+        # la selección en vez de solo desplazar la vista.
+        page = getattr(self.screen, "action_page", None)
+        if page is not None:
+            page(1)
+            return
         if self._modal_active:
             self._scroll_modal_body(1)
             return

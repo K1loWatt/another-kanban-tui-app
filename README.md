@@ -582,7 +582,7 @@ KANBAN_TUI_TASKS_DIR=./tasks poetry run kanban-tui
 |---|---|
 | `←/h` `→/l` | Switch column within the active lane |
 | `↑/k` `↓/j` | Move selection within a column, one task at a time (flips page at the edge) |
-| `pageup` / `pagedown` | Previous / next task in the active column, one at a time, stopping at the ends (scrolls a popup's body instead, if one is open) |
+| `pageup` / `pagedown` | Previous / next task in the active column, one at a time, stopping at the ends (in Refinar, Próximo bache and Trabajar it jumps the selection a screenful of tasks; in other popups it scrolls the body) |
 | `tab` | Switch to the next lane (moves focus to the next field instead, if a popup is open) |
 | `shift+tab` | Switch to the previous lane (moves focus to the previous field instead, if a popup is open) |
 | `n` | New task (created in the active lane/column) |

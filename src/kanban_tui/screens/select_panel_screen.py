@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Callable
 
 from rich.markup import escape
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -17,6 +18,40 @@ PANEL_ORDER_HINT = (
     "Orden: 1) con fecha límite primero  2) objetivo más podrido  "
     "3) objetivo más prioritario  4) fecha más cercana  5) tarea más prioritaria"
 )
+
+
+# Ancho mínimo del título en una fila antes de pasar a la disposición
+# apilada (título arriba; orden y etiquetas debajo).
+MIN_TITLE_WIDTH = 40
+# Etiquetas (28) + márgenes (2 + 2) + borde y relleno de la fila (4).
+_ROW_FIXED_WIDTH = 36
+
+
+def update_narrow(screen, body, priority_texts: list[str]) -> None:
+    """Marca la pantalla con `narrow` cuando el título no cabe al lado de la
+    prioridad y las etiquetas, para que las filas se apilen en vertical en
+    vez de dejar una letra por línea."""
+    longest = max((Text.from_markup(t).cell_len for t in priority_texts), default=0)
+    needed = longest + _ROW_FIXED_WIDTH + MIN_TITLE_WIDTH
+    width = body.content_region.width or screen.size.width
+    screen.set_class(width < needed, "narrow")
+
+
+def page_target(rows: list, index: int, direction: int, viewport_height: int) -> int:
+    """Índice al que salta `Re Pág` / `Av Pág`: tantas filas como caben en
+    la parte visible (al menos una), sin dar la vuelta."""
+    if not rows:
+        return 0
+    used = 0
+    target = index
+    i = index + direction
+    while 0 <= i < len(rows):
+        used += rows[i].outer_size.height or 1
+        if used > viewport_height and target != index:
+            break
+        target = i
+        i += direction
+    return target
 
 
 class SelectPanelScreen(ModalScreen[None]):
@@ -37,6 +72,8 @@ class SelectPanelScreen(ModalScreen[None]):
     BINDINGS = [
         Binding("up,k", "move(-1)", "Arriba", show=False),
         Binding("down,j", "move(1)", "Abajo", show=False),
+        Binding("home", "edge(-1)", "Inicio", show=False),
+        Binding("end", "edge(1)", "Fin", show=False),
         Binding("x,X", "toggle_planned", "Marcar"),
         Binding("t", "advance", "Pasar"),
         Binding("enter,e", "edit", "Editar", key_display="enter"),
@@ -72,7 +109,7 @@ class SelectPanelScreen(ModalScreen[None]):
         self.selected_index = 0
 
     def compose(self) -> ComposeResult:
-        hint = "↑/↓ seleccionar  ·  x marcar / desmarcar  ·  "
+        hint = "↑/↓ seleccionar  ·  Re Pág/Av Pág saltar  ·  x marcar / desmarcar  ·  "
         if self.on_edit is not None:
             hint += "enter / e editar  ·  "
         hint += f"t {self.button_label.lower()}  ·  esc cerrar"
@@ -80,7 +117,10 @@ class SelectPanelScreen(ModalScreen[None]):
             yield Static("", classes="panel-title")
             yield Static(hint, classes="panel-hint")
             yield Static(PANEL_ORDER_HINT, classes="panel-order")
-            yield VerticalScroll(classes="panel-body")
+            # Sin foco: si no, se queda con ↑/↓/Inicio/Fin para desplazarse.
+            body = VerticalScroll(classes="panel-body")
+            body.can_focus = False
+            yield body
             with Horizontal(classes="panel-actions"):
                 # Sin foco: así ↑/↓/enter siguen siendo de la lista.
                 button = Button(self.button_label, classes="panel-advance", variant="primary")
@@ -110,6 +150,7 @@ class SelectPanelScreen(ModalScreen[None]):
         else:
             self.selected_index = max(0, min(self.selected_index, len(self.tasks) - 1))
             body.mount_all(self._row(t) for t in self.tasks)
+        self._update_narrow()
         self._update_title()
         self.call_after_refresh(self._refresh_selection)
 
@@ -131,6 +172,14 @@ class SelectPanelScreen(ModalScreen[None]):
             Static(escape(tags), classes="panel-row-tags"),
             classes="panel-row planned" if task.planned else "panel-row",
         )
+
+    def _update_narrow(self) -> None:
+        update_narrow(
+            self, self.query_one(".panel-body", VerticalScroll), [self.priority_text(t) for t in self.tasks]
+        )
+
+    def on_resize(self) -> None:
+        self._update_narrow()
 
     def _update_title(self) -> None:
         planned = sum(1 for t in self.tasks if t.planned)
@@ -160,6 +209,21 @@ class SelectPanelScreen(ModalScreen[None]):
         if not self.tasks:
             return
         self.selected_index = (self.selected_index + delta) % len(self.tasks)
+        self._refresh_selection()
+
+    def action_page(self, direction: int) -> None:
+        """Re Pág / Av Pág (los llama la app, que tiene esas teclas con
+        prioridad)."""
+        if not self.tasks:
+            return
+        body = self.query_one(".panel-body", VerticalScroll)
+        self.selected_index = page_target(self._rows(), self.selected_index, direction, body.size.height)
+        self._refresh_selection()
+
+    def action_edge(self, direction: int) -> None:
+        if not self.tasks:
+            return
+        self.selected_index = 0 if direction < 0 else len(self.tasks) - 1
         self._refresh_selection()
 
     def action_toggle_planned(self) -> None:

@@ -851,3 +851,20 @@ SelectPanelScreen {
     background: white;
     text-style: reverse;
 }
+
+/* Ventana estrecha (clase `narrow` puesta en Python según el ancho): la fila
+   se apila — título y descripción arriba, orden y etiquetas debajo — para
+   que el título no quede con una letra por línea. */
+.narrow .panel-row, .narrow .wip-row {
+    layout: vertical;
+}
+
+.narrow .panel-row-objective, .narrow .wip-row-objective {
+    width: 1fr;
+    max-width: 100%;
+    margin-left: 0;
+}
+
+.narrow .panel-row-tags, .narrow .wip-row-tags {
+    margin-left: 0;
+}

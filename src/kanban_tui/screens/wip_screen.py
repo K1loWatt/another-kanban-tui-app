@@ -11,7 +11,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from ..models import Task, oneline
-from .select_panel_screen import PANEL_ORDER_HINT
+from .select_panel_screen import PANEL_ORDER_HINT, page_target, update_narrow
 from ..widgets.task_card import SERVICE_CLASS_NAME
 from .task_detail_screen import TaskDetailScreen
 
@@ -27,6 +27,8 @@ class WipScreen(ModalScreen[bool]):
     BINDINGS = [
         Binding("up,k", "move(-1)", "Arriba", show=False),
         Binding("down,j", "move(1)", "Abajo", show=False),
+        Binding("home", "edge(-1)", "Inicio", show=False),
+        Binding("end", "edge(1)", "Fin", show=False),
         Binding("enter,d", "details", "Ver / comentar", key_display="enter"),
         Binding("x,X", "mark_done", "Marcar hecha"),
         Binding("escape,f12", "close", "Cerrar"),
@@ -52,11 +54,14 @@ class WipScreen(ModalScreen[bool]):
         with Vertical(id="wip-dialog"):
             yield Static("", id="wip-title")
             yield Static(
-                "↑/↓ seleccionar  ·  enter / d ver y comentar  ·  x marcar como hecha  ·  esc / F12 cerrar",
+                "↑/↓ seleccionar  ·  Re Pág/Av Pág saltar  ·  enter / d ver y comentar  ·  x marcar como hecha  ·  esc / F12 cerrar",
                 id="wip-hint",
             )
             yield Static(PANEL_ORDER_HINT, classes="panel-order")
-            yield VerticalScroll(id="wip-body")
+            # Sin foco: si no, se queda con ↑/↓/Inicio/Fin para desplazarse.
+            body = VerticalScroll(id="wip-body")
+            body.can_focus = False
+            yield body
 
     def on_mount(self) -> None:
         self._render_rows()
@@ -89,7 +94,14 @@ class WipScreen(ModalScreen[bool]):
             return
         self.selected_index = max(0, min(self.selected_index, len(self.tasks) - 1))
         body.mount_all(self._row(t) for t in self.tasks)
+        self._update_narrow()
         self.call_after_refresh(self._refresh_selection)
+
+    def _update_narrow(self) -> None:
+        update_narrow(self, self.query_one("#wip-body", VerticalScroll), [self.priority_text(t) for t in self.tasks])
+
+    def on_resize(self) -> None:
+        self._update_narrow()
 
     def _refresh_selection(self) -> None:
         rows = list(self.query(".wip-row"))
@@ -107,6 +119,22 @@ class WipScreen(ModalScreen[bool]):
         if not self.tasks:
             return
         self.selected_index = (self.selected_index + delta) % len(self.tasks)
+        self._refresh_selection()
+
+    def action_page(self, direction: int) -> None:
+        """Re Pág / Av Pág (los llama la app, que tiene esas teclas con
+        prioridad)."""
+        if not self.tasks:
+            return
+        rows = list(self.query(".wip-row"))
+        body = self.query_one("#wip-body", VerticalScroll)
+        self.selected_index = page_target(rows, self.selected_index, direction, body.size.height)
+        self._refresh_selection()
+
+    def action_edge(self, direction: int) -> None:
+        if not self.tasks:
+            return
+        self.selected_index = 0 if direction < 0 else len(self.tasks) - 1
         self._refresh_selection()
 
     def action_details(self) -> None:

@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.10.1]
+
+### Fixed
+
+- Refinar, Próximo bache por hacer and Trabajar: `pageup` / `pagedown`
+  move the selection a screenful of tasks (they only scrolled the list, so
+  the selection was left behind); `home` / `end` go to the first / last task.
+- Those panels on a narrow window: when the title does not fit beside the
+  order and tags, the row stacks them below the title instead of wrapping the
+  title one letter per line.
+- `escape` in a popup opened from the board (edit form, settings, metrics,
+  objectives, …) went on to open the start menu; now it only closes the popup.
+
 ## [1.10.0]
 
 ### Changed

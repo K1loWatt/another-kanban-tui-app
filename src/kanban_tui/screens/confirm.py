@@ -32,4 +32,7 @@ class ConfirmScreen(ModalScreen[bool]):
 
     def on_key(self, event) -> None:
         if event.key == "escape":
+            # Que el escape no llegue a la app (abriría el menú).
+            event.stop()
+            event.prevent_default()
             self.dismiss(False)
