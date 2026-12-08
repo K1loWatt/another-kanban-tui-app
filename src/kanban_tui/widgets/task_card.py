@@ -5,7 +5,7 @@ from textual.reactive import reactive
 from textual.widgets import Static
 
 from ..colors import label_color
-from ..models import ServiceClass, Status, Task
+from ..models import ServiceClass, Status, Task, oneline
 from ..settings import BoardSettings
 
 SERVICE_CLASS_NAME = {
@@ -46,14 +46,15 @@ def compute_alert(task: Task, blocking_task: Task | None, settings: BoardSetting
 
 
 def card_markup(task: Task) -> str:
-    """Una sola línea: título + tipo + etiquetas. Sin emojis."""
-    bits = [
-        f"[bold]{escape(task.title)}[/bold]",
-        f"[$text-muted]{SERVICE_CLASS_NAME[task.service_class]}[/]",
-    ]
+    """Título completo (en negrita, partido en varias líneas si hace falta)
+    y debajo tipo, etiquetas y el principio de la descripción. Lo que no
+    quepa en la altura de la tarjeta se corta. Sin emojis."""
+    bits = [f"[$text-muted]{SERVICE_CLASS_NAME[task.service_class]}[/]"]
     if task.labels:
         bits.append(" ".join(f"[{label_color(l)}]{escape(l)}[/]" for l in task.labels))
-    return "  ".join(bits)
+    if task.description.strip():
+        bits.append(f"[$text-muted]{escape(oneline(task.description, 240))}[/]")
+    return f"[bold]{escape(task.title)}[/bold]\n" + "  ".join(bits)
 
 
 class TaskCard(Static):

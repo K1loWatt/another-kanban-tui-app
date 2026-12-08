@@ -10,7 +10,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
-from ..models import Task
+from ..models import Task, oneline
 from .select_panel_screen import PANEL_ORDER_HINT
 from ..widgets.task_card import SERVICE_CLASS_NAME
 from .task_detail_screen import TaskDetailScreen
@@ -62,14 +62,19 @@ class WipScreen(ModalScreen[bool]):
         self._render_rows()
 
     def _row(self, task: Task) -> Horizontal:
-        """Título a la izquierda; a la derecha lo que decide el orden (fecha,
+        """Título completo y debajo el principio de la descripción a la
+        izquierda; a la derecha lo que decide el orden (fecha,
         podredumbre, objetivo y su prioridad, prioridad de la tarea) y el
         recuadro con tipo y etiquetas."""
-        left = f"[bold]{escape(task.title)}[/bold]"
+        description = oneline(task.description, 240) if task.description.strip() else "(sin descripción)"
         objective = self.priority_text(task)
         tags = "  ·  ".join([SERVICE_CLASS_NAME[task.service_class], *task.labels])
         return Horizontal(
-            Static(left, classes="wip-row-title"),
+            Vertical(
+                Static(f"[bold]{escape(task.title)}[/bold]", classes="wip-row-title"),
+                Static(escape(description), classes="wip-row-desc"),
+                classes="wip-row-left",
+            ),
             Static(objective, classes="wip-row-objective"),
             Static(escape(tags), classes="wip-row-tags"),
             classes="wip-row",

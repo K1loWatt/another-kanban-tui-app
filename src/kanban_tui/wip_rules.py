@@ -31,20 +31,6 @@ def global_doing_count(
     )
 
 
-def intangible_debt(tasks: list[Task]) -> int:
-    """Cuántas tareas Intangibles "se deben" en total, a ojo de 1 por cada
-    tarea Estándar/Fecha fija/Expedito ya terminada, descontando las
-    Intangibles que ya se hicieron.
-
-    Puramente informativo: no bloquea nada, solo indica una deuda
-    acumulada a partir de todo lo que ya está en Hecho.
-    """
-    done = [t for t in tasks if t.status == Status.DONE]
-    non_intangible_done = sum(1 for t in done if t.service_class != ServiceClass.INTANGIBLE)
-    intangible_done = sum(1 for t in done if t.service_class == ServiceClass.INTANGIBLE)
-    return max(0, non_intangible_done - intangible_done)
-
-
 ROT_BASE_DAYS = 4
 ROT_DAYS_PER_PRIORITY = 2
 # Cuántos tramos tiene el medidor; también es la resolución con la que se

@@ -9,7 +9,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Static
 
-from ..models import Task
+from ..models import Task, oneline
 from ..widgets.task_card import SERVICE_CLASS_NAME
 
 # Cómo se ordenan Refinar, Próximo bache y Trabajar (KanbanApp._sort_for_panels).
@@ -114,14 +114,19 @@ class SelectPanelScreen(ModalScreen[None]):
         self.call_after_refresh(self._refresh_selection)
 
     def _row(self, task: Task) -> Horizontal:
-        """Título a la izquierda; a la derecha lo que decide el orden (fecha,
+        """Título completo y debajo el principio de la descripción a la
+        izquierda; a la derecha lo que decide el orden (fecha,
         podredumbre, objetivo y su prioridad, prioridad de la tarea) y el
         recuadro con tipo y etiquetas."""
-        left = f"[bold]{escape(task.title)}[/bold]"
+        description = oneline(task.description, 240) if task.description.strip() else "(sin descripción)"
         objective = self.priority_text(task)
         tags = "  ·  ".join([SERVICE_CLASS_NAME[task.service_class], *task.labels])
         return Horizontal(
-            Static(left, classes="panel-row-title"),
+            Vertical(
+                Static(f"[bold]{escape(task.title)}[/bold]", classes="panel-row-title"),
+                Static(escape(description), classes="panel-row-desc"),
+                classes="panel-row-left",
+            ),
             Static(objective, classes="panel-row-objective"),
             Static(escape(tags), classes="panel-row-tags"),
             classes="panel-row planned" if task.planned else "panel-row",

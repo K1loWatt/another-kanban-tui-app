@@ -101,11 +101,11 @@ Lane.paused-lane TaskCard.selected {
     height: auto;
 }
 
-/* Sin scroll: cada columna muestra como mucho 5 tarjetas (3 filas cada una:
-   1 de contenido + borde) y pagina el resto (ver Column en column.py). */
+/* Sin scroll: cada columna muestra como mucho 5 tarjetas (5 filas cada una:
+   3 de contenido + borde) y pagina el resto (ver Column en column.py). */
 Column {
     width: 1fr;
-    height: 16;
+    height: 26;
     padding: 0 1;
 }
 
@@ -139,14 +139,16 @@ Lane.active-lane {
 }
 
 /* Borde suave en cada tarjeta para separar visualmente una tarea de otra. */
+/* Tres líneas de contenido: el título entero (se parte si es largo) y
+   debajo tipo, etiquetas y el principio de la descripción; lo que no
+   quepa se corta. */
 TaskCard {
     width: 1fr;
-    height: 3;
+    height: 5;
     padding: 0 1;
     background: transparent;
     color: $foreground;
-    text-wrap: nowrap;
-    text-overflow: ellipsis;
+    text-wrap: wrap;
     border: round $foreground 25%;
 }
 
@@ -634,15 +636,30 @@ WipScreen {
 }
 
 .wip-row {
-    height: 3;
+    height: auto;
     padding: 0 1;
     border: round $foreground 25%;
 }
 
+/* Izquierda: título completo (se parte en varias líneas si hace falta) y
+   debajo el principio de la descripción (como mucho 2 líneas). */
+.wip-row-left {
+    width: 1fr;
+    height: auto;
+}
+
 .wip-row-title {
     width: 1fr;
-    height: 1;
-    text-wrap: nowrap;
+    height: auto;
+    text-wrap: wrap;
+}
+
+.wip-row-desc {
+    width: 1fr;
+    height: auto;
+    max-height: 2;
+    color: $text-muted;
+    text-wrap: wrap;
     text-overflow: ellipsis;
 }
 
@@ -756,15 +773,30 @@ SelectPanelScreen {
 }
 
 .panel-row {
-    height: 3;
+    height: auto;
     padding: 0 1;
     border: round $foreground 25%;
 }
 
+/* Izquierda: título completo (se parte en varias líneas si hace falta) y
+   debajo el principio de la descripción (como mucho 2 líneas). */
+.panel-row-left {
+    width: 1fr;
+    height: auto;
+}
+
 .panel-row-title {
     width: 1fr;
-    height: 1;
-    text-wrap: nowrap;
+    height: auto;
+    text-wrap: wrap;
+}
+
+.panel-row-desc {
+    width: 1fr;
+    height: auto;
+    max-height: 2;
+    color: $text-muted;
+    text-wrap: wrap;
     text-overflow: ellipsis;
 }
 
@@ -809,6 +841,7 @@ SelectPanelScreen {
 }
 
 .panel-row.planned .panel-row-title,
+.panel-row.planned .panel-row-desc,
 .panel-row.planned .panel-row-objective {
     color: black;
 }

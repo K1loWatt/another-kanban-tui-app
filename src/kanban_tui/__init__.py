@@ -1,3 +1,3 @@
 """Kanban TUI - a markdown-backed terminal kanban board."""
 
-__version__ = "1.9.1"
+__version__ = "1.10.0"

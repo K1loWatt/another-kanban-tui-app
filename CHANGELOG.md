@@ -4,6 +4,21 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.10.0]
+
+### Changed
+
+- Board cards are three lines tall: the full title (wrapped if long), then
+  type, labels and the start of the description. Columns still show five
+  cards per page.
+- Refinar, Próximo bache por hacer and Trabajar rows show the full title
+  (wrapped if long) and up to two lines of the description.
+
+### Removed
+
+- The Recarga Energía bar (health of recurring tasks) from the stats banner.
+- The Intangibles pendientes counter from the stats banner.
+
 ## [1.9.1]
 
 ### Changed

@@ -10,7 +10,7 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.css.query import NoMatches
 from textual.widgets import Footer, Header, Static
 
-from . import __version__, objectives, recurring, storage, wip_rules
+from . import __version__, objectives, storage, wip_rules
 from .config import DEFAULT_THEME, get_tasks_dir, get_theme, save_theme
 from .models import ServiceClass, Status, Task, format_date
 from .screens.confirm import ConfirmScreen
@@ -28,9 +28,6 @@ from .settings import load_settings
 from .themes import CUSTOM_THEMES
 from .widgets.column import STATUS_TITLES
 from .widgets.lane import STATUS_ORDER, Lane
-
-
-STATS_BAR_WIDTH = 20
 
 
 class BoardHeader(Horizontal):
@@ -109,7 +106,6 @@ class KanbanApp(App):
         # se puede comparar con la copia en memoria).
         self._status_seen: dict[str, Status] = {}
         self._settings = load_settings(self.tasks_dir)
-        self._health = 1.0
 
     def compose(self) -> ComposeResult:
         yield Header(icon="≡")
@@ -238,20 +234,12 @@ class KanbanApp(App):
         self.reload_tasks()
 
     @staticmethod
-    def _stats_banner_text(
-        doing_global: int, global_wip_limit: int, intangible_debt: int, health: float
-    ) -> str:
-        wip_text = (
+    def _stats_banner_text(doing_global: int, global_wip_limit: int) -> str:
+        return (
             f"[bold]WIP global: {doing_global}/{global_wip_limit}[/]"
             if doing_global < global_wip_limit
             else f"[bold $error]WIP global: {doing_global}/{global_wip_limit} (al límite)[/]"
         )
-        intangible_text = f"[bold]Intangibles pendientes: {intangible_debt}[/]"
-        pct = round(health * 100)
-        filled = round(health * STATS_BAR_WIDTH)
-        bar = "█" * filled + "░" * (STATS_BAR_WIDTH - filled)
-        health_text = f"Recarga Energía — [bold]{pct}%[/]  {bar}"
-        return f"{wip_text}   ·   {intangible_text}   ·   {health_text}"
 
     def reload_tasks(self, keep_selection: bool = False) -> None:
         """Recarga completa desde el disco (arranque, `r`, cambios externos,
@@ -276,7 +264,6 @@ class KanbanApp(App):
         )
         self._tasks = tasks
         self._status_seen = {t.id: t.status for t in tasks}
-        self._health = recurring.recurring_health(recurring.load_recurring_tasks(self.tasks_dir))
 
         self._update_last_done()
         for lane in self.lanes:
@@ -343,11 +330,8 @@ class KanbanApp(App):
     def _update_banner(self) -> None:
         visible_names = [lane.title_text for lane in self.lanes]
         doing_global = wip_rules.global_doing_count(self._tasks, visible_names=visible_names)
-        intangible_debt = wip_rules.intangible_debt(self._tasks)
         self.query_one("#stats-banner", Static).update(
-            self._stats_banner_text(
-                doing_global, self._settings.global_wip_limit, intangible_debt, self._health
-            )
+            self._stats_banner_text(doing_global, self._settings.global_wip_limit)
         )
 
     def _commit_task(self, task: Task, old_objective: str | None = None) -> None:

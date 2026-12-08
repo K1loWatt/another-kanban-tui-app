@@ -113,29 +113,3 @@ def remove_recurring_task(tasks_dir: Path, task_id: str) -> None:
     tasks = [t for t in load_recurring_tasks(tasks_dir) if t.id != task_id]
     save_recurring_tasks(tasks_dir, tasks)
 
-
-def _item_score(task: RecurringTask, today: date) -> float:
-    """1.0 el día que se hizo, decayendo lineal hasta 0.0 el día del
-    vencimiento (su `interval_days`). Pasado ese día resta en vez de
-    sumar, un día entero más por cada día de retraso (-1, -2, -3…), sin
-    tope inferior a nivel de item — el piso en 0 se aplica al total."""
-    reference = task.last_done or task.created_at
-    days = (today - reference).days
-    interval = max(1, task.interval_days)
-    if days <= interval:
-        return 1.0 - (days / interval)
-    overdue_days = days - interval
-    return -float(overdue_days)
-
-
-def recurring_health(tasks: list[RecurringTask], today: date | None = None) -> float:
-    """Salud agregada (0.0 .. 1.0) del panel Recarga, para el indicador
-    "Recarga Energía" de la barra superior: 1.0 si todo está recién hecho,
-    bajando a medida que se acerca o pasa el vencimiento de cada item. Sin
-    items todavía, se considera plena (nada que deba hacerse)."""
-    if not tasks:
-        return 1.0
-    today = today or date.today()
-    average = sum(_item_score(t, today) for t in tasks) / len(tasks)
-    return max(0.0, min(1.0, average))
-

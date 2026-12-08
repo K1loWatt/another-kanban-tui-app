@@ -64,22 +64,25 @@ priority and backlog count under Pendientes, `Prog N` under En progreso and
 `Hecho N` under Hecho (e.g. `General ▕██████░░▏ 4 completadas · P3 · Pend 2 │
 Prog 1 │ Hecho 4`). A paused lane shows `(apagado)` instead of the meter. Right under the
 header, a single centered stats banner — on a subtly different background
-so it stands out from the rest of the dashboard without being loud — rolls
-up the board's three global indicators in one line: the global WIP counter
-(e.g. `WIP global: 1/1`, see [WIP limit](#wip-limit)), the Intangibles
-pendientes counter (a purely informational tally, not a limit, of how many
-Intangible tasks you're "behind" on, computed as (Estándar/Fecha
-fija/Expedito tasks already Hecho) minus (Intangible tasks already Hecho)
-across the whole board), and Recarga Energía (see [Recarga
-Energía](#recarga-energía)). A paused objective's whole lane — title, description, every card — renders
+so it stands out from the rest of the dashboard without being loud — shows
+the global WIP counter (e.g. `WIP global: 1/1`, see [WIP
+limit](#wip-limit)). A paused objective's whole lane — title, description, every card — renders
 in grey, regardless of any alert color it would otherwise have; it's still
 fully editable, just visually out of the way.
 
-Each card is a single line: title, type and labels — no emojis anywhere in the UI —
+Each card has three lines: the full title in bold (wrapped over several
+lines if it's long), then the type, labels and the start of the
+description; whatever doesn't fit is cut off. No emojis anywhere in the UI —
 
 ```
-Fix production outage on payments API   Expedito   bug
+Fix production outage on payments API
+Expedito  bug  Payments API is returning 500s
+intermittently. Blinks yellow on the board…
 ```
+
+The Refinar, Próximo bache por hacer and Trabajar panels also show the full
+title of each task (wrapped if needed) with up to two lines of its
+description underneath.
 
 Press `d` on a task for its full detail (description, acceptance criteria,
 due date, comments; see [Task detail & comments](#task-detail--comments-d)),
@@ -196,16 +199,6 @@ Backlog — that limit only kicks in when moving one into `Doing`). Creating
 or moving a task into Doing beyond either limit is blocked until another
 one moves on. Both limits are configurable from the settings panel
 (`a`, see [Settings](#settings-a)).
-
-### Intangibles pendientes
-
-There's no cadence rule or limit around Intangible tasks — any task can
-move or be created into `Doing` regardless of how many Intangibles you've
-done lately. Instead, the `Intangibles pendientes: n` counter in the top
-bar is a purely informational tally across the whole board: (Estándar/Fecha
-fija/Expedito tasks already Hecho) minus (Intangible tasks already Hecho).
-It's recomputed on every reload directly from task history — nothing to
-configure, and no separate state file to get out of sync.
 
 ### Blocked tasks
 
@@ -394,25 +387,6 @@ and a "última vez" date; the **Hecho hoy** button stamps today's date on
 it, and **Quitar** removes it from the list (also without ever touching a
 task file — Recarga has its own separate `recurring.json` in the tasks
 folder).
-
-### Recarga Energía
-
-The last segment of the stats banner described above — a **bold
-percentage** followed by a short bar (e.g. `Recarga Energía — 62%
-████████████░░░░░░░░░░░░`), both colored on a **red → yellow → green**
-gradient — shows the aggregate health of everything tracked in Recarga.
-For each
-recurring item: its contribution is **1.0** (full) the day it was last
-done, decaying in a straight line down to **0.0** on the day it's due
-(`last_done + interval_days`); if it goes past due, the contribution turns
-*negative* and keeps growing by one full point per extra day late (-1,
--2, -3…) — there's no floor on how negative a single item can get (every
-recurring chore is treated as non-negotiable, so badly neglecting even one
-of them is meant to tank the whole indicator). The percentage itself is
-the **average** across every item, clamped so it never drops below 0%;
-with nothing in Recarga yet, it shows 100% (nothing owed). It updates
-every time the board reloads (`r`, any task action, or after closing
-Recarga with a change).
 
 ## Settings (`a`)
 
